@@ -1,5 +1,5 @@
 // Portable deterministic simulation. No browser or engine imports.
-export const CFG={"width":360,"height":400,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"flingDamping":1.2,"lineDamping":2.3,"motionSubsteps":2,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
+export const CFG={"width":360,"height":400,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
 class Random {constructor(seed){this.state=seed>>>0;} next(){this.state=(Math.imul(this.state,1664525)+1013904223)>>>0;return this.state/4294967296;}}
 
 function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
@@ -11,11 +11,11 @@ class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));retu
 class FlingPolicy {canJoin(a,b,maxTier){return a.family===b.family&&a.family!=="Fuel"&&a.tier===b.tier&&a.tier<maxTier&&distance(a,b)<=a.r+b.r;}}
 
 class Session {
- constructor({seed=42,mode="line",config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");this.cfg={...CFG,...config};this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.nextSpawn=0;this.nextAttack=this.attackDelay();this.nextId=1;this.status="running";this.payout=0;this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
+ constructor({seed=42,mode="line",config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");this.cfg={...CFG,...config};this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.nextSpawn=0;this.nextAttack=this.attackDelay();this.nextId=1;this.status="running";this.payout=0;this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
  subscribe(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  emit(type,data={}){for(const fn of this.listeners)fn({type,...data});}
  attackDelay(){return this.cfg.attackMin+this.hazardRng.next()*(this.cfg.attackMax-this.cfg.attackMin);}
- spawn(x,y,family){const r=this.cfg.radius;const item={id:this.nextId++,family:family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)],tier:1,x:x??r+this.rng.next()*(this.cfg.width-2*r),y:y??-r,vx:0,vy:0,r,units:1};this.items.push(item);return item;}
+ spawn(x,y,family){const r=this.cfg.radius;const item={id:this.nextId++,family:family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)],tier:1,x:x??r+this.rng.next()*(this.cfg.width-2*r),y:y??-r,vx:0,vy:0,r,units:1,shotActive:false};this.items.push(item);return item;}
  get(id){return this.items.find(p=>p.id===id);}
  snapshot(){return {mode:this.mode,items:this.items.map(p=>({...p})),cargo:this.cargo.map(p=>p&&({...p})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,status:this.status,payout:this.payout,reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.cfg.prices[p.tier-1]:0),0),stats:{...this.stats}};}
  result(ok,reason=""){if(!ok)this.emit("rejected",{reason});return {ok,reason};}
@@ -24,16 +24,16 @@ class Session {
  // Both interaction modes use this transformation after their eligibility checks.
  refine(ids,position,family,tier,velocity={vx:0,vy:0}){
   const out=this.spawn(position.x,position.y,family);
-  Object.assign(out,{tier:tier+1,vx:velocity.vx,vy:velocity.vy});
+  Object.assign(out,{tier:tier+1,vx:velocity.vx,vy:velocity.vy,shotActive:!!velocity.shotActive});
   this.stats.merges++;this.emit("merged",{ids,item:{...out}});return out;
  }
  merge(ids){if(this.status!=="running"||this.mode!=="line"||ids.length!==3)return this.result(false,"Unavailable");const a=ids.map(id=>this.get(id));if(a.some(p=>!p)||!this.matching(a)||!this.policy.canMerge(a,this.items))return this.result(false,"Blocked or incompatible merge");const last=a[2];this.items=this.items.filter(p=>!ids.includes(p.id));this.refine(ids,last,last.family,last.tier);return this.result(true);}
  // A partial merge is one physical body representing two unrefined units.
  // Preserve the velocity of the faster body rather than averaging it with a stationary target.
  join(p,q){
-  const carrier=Math.hypot(p.vx,p.vy)>=Math.hypot(q.vx,q.vy)?p:q;
+  const carrier=p.shotActive!==q.shotActive?(p.shotActive?p:q):Math.hypot(p.vx,p.vy)>=Math.hypot(q.vx,q.vy)?p:q;
   const other=carrier===p?q:p;
-  const velocity={vx:carrier.vx,vy:carrier.vy};
+  const velocity={vx:carrier.vx,vy:carrier.vy,shotActive:carrier.shotActive};
   const position={x:(p.x+q.x)/2,y:(p.y+q.y)/2};
   const total=p.units+q.units;
   if(total===2){
@@ -44,12 +44,25 @@ class Session {
   this.items=this.items.filter(a=>a.id!==p.id&&a.id!==q.id);
   if(total===4){
    // Pair + pair consumes three units, retaining the fourth as a single.
-   Object.assign(other,{units:1,r:this.cfg.radius});this.items.push(other);
+   Object.assign(other,{units:1,r:this.cfg.radius,shotActive:false,vx:0,vy:0});this.items.push(other);
+   // Separate the remainder from the newly refined body before the next contact.
+   const separation=2*this.cfg.radius+2;
+   const angle=Math.atan2(other.y-carrier.y,other.x-carrier.x);
+   const candidates=[angle,angle+Math.PI/2,angle-Math.PI/2,angle+Math.PI];
+   position.x=carrier.x;position.y=carrier.y;
+   for(const a of candidates){const x=position.x+Math.cos(a)*separation,y=position.y+Math.sin(a)*separation;if(x>=other.r&&x<=this.cfg.width-other.r&&y>=-other.r&&y<=this.cfg.height+other.r){other.x=x;other.y=y;break;}}
   }
   this.refine([p.id,q.id],position,p.family,p.tier,velocity);
  }
  nudge(id){const p=this.get(id);if(this.status!=="running"||this.mode!=="line"||!p)return this.result(false,"Unavailable");const a=this.rng.next()*Math.PI*2;p.vx+=Math.cos(a)*95;p.vy+=Math.sin(a)*95;this.stats.nudges++;return this.result(true);}
- fling(id,dx,dy){const p=this.get(id);if(this.status!=="running"||this.mode!=="fling"||!p||!Number.isFinite(dx)||!Number.isFinite(dy))return this.result(false,"Unavailable");const d=Math.hypot(dx,dy);if(d<8)return this.result(false,"Swipe farther");const speed=Math.min(this.cfg.flingMaxSpeed,d*this.cfg.flingStrength);p.vx=dx/d*speed;p.vy=dy/d*speed;this.stats.flings++;return this.result(true);}
+ // Pull is measured in logical coordinates, opposite to the shot direction.
+ shotPreview(dx,dy){
+  const d=Math.hypot(dx,dy);
+  if(!Number.isFinite(d)||d<this.cfg.minPull)return null;
+  const speed=Math.min(this.cfg.flingMaxSpeed,d*this.cfg.flingStrength);
+  return {vx:-dx/d*speed,vy:-dy/d*speed,power:speed/this.cfg.flingMaxSpeed};
+ }
+ fling(id,dx,dy){const p=this.get(id),shot=this.shotPreview(dx,dy);if(this.status!=="running"||this.mode!=="fling"||!p||!shot)return this.result(false,"Pull farther");p.vx=shot.vx;p.vy=shot.vy;p.shotActive=true;this.stats.flings++;return this.result(true);}
  locate(id){const p=this.get(id);if(p)return {p,source:this.items,index:this.items.indexOf(p),field:true};for(const source of [this.cargo,this.reserve]){const index=source.findIndex(p=>p?.id===id);if(index>=0)return {p:source[index],source,index,field:false};}return null;}
  remove(loc){if(loc.field)loc.source.splice(loc.index,1);else loc.source[loc.index]=null;}
  route(id,target,index){const loc=this.locate(id);if(this.status!=="running"||!loc)return this.result(false,"Item unavailable");const p=loc.p;if(p.units>1)return this.result(false,"Complete the 2/3 merge first");const dest=target==="cargo"?this.cargo:target==="reserve"?this.reserve:null;let slot=index;if(dest){if(slot===undefined)slot=dest.findIndex(x=>!x);if(!Number.isInteger(slot)||slot<0||slot>=dest.length)return this.result(false,"Storage full");if(loc.source===dest&&loc.index===slot)return this.result(false,"Already stored");if(dest[slot]){if(target!=="cargo")return this.result(false,"Slot occupied");const old=dest[slot];this.remove(loc);this.returnToField(old);dest[slot]=p;}else{this.remove(loc);dest[slot]=p;}}
@@ -59,13 +72,19 @@ class Session {
  else if(target==="field"&&!loc.field){this.remove(loc);this.returnToField(p);}
  else return this.result(false,"Incompatible destination");
  this.emit("routed",{item:{...p},target,index:slot});return this.result(true);}
- returnToField(p){Object.assign(p,{x:this.cfg.width/2,y:this.cfg.height-30,vx:0,vy:0});this.items.push(p);}
+ returnToField(p){Object.assign(p,{x:this.cfg.width/2,y:this.cfg.height-30,vx:0,vy:0,shotActive:false});this.items.push(p);}
  end(reason){if(this.status!=="running")return;this.status="ended";this.reason=reason;this.payout=this.snapshot().value;this.cargo.fill(null);this.emit("ended",{reason,payout:this.payout});}
  contacts(){
   const a=this.items;
   for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){
    const p=a[i],q=a[j],d=distance(p,q);if(d>p.r+q.r)continue;
-   if(this.mode==="fling"&&this.policy.canJoin(p,q,this.cfg.prices.length)){this.join(p,q);return;}
+   if(this.mode==="fling"&&(p.shotActive||q.shotActive)){
+    if(this.policy.canJoin(p,q,this.cfg.prices.length)){this.join(p,q);return;}
+    // An incompatible impact destroys both bodies, including partial clusters.
+    this.items=this.items.filter(a=>a.id!==p.id&&a.id!==q.id);
+    this.stats.destroyed+=p.units+q.units;
+    this.emit("destroyed",{items:[{...p},{...q}],x:(p.x+q.x)/2,y:(p.y+q.y)/2});return;
+   }
    const nx=d?(q.x-p.x)/d:1,ny=d?(q.y-p.y)/d:0,over=p.r+q.r-d;
    p.x-=nx*over/2;p.y-=ny*over/2;q.x+=nx*over/2;q.y+=ny*over/2;
    const rel=(p.vx-q.vx)*nx+(p.vy-q.vy)*ny;
@@ -76,8 +95,9 @@ class Session {
   const decay=Math.exp(-(this.mode==="fling"?this.cfg.flingDamping:this.cfg.lineDamping)*dt);
   for(const p of this.items){
    p.x+=p.vx*dt;p.y+=(p.vy+this.cfg.drift)*dt;p.vx*=decay;p.vy*=decay;
-   if(p.x<p.r||p.x>this.cfg.width-p.r){p.x=Math.max(p.r,Math.min(this.cfg.width-p.r,p.x));p.vx*=-.5;}
-   if(p.y<-p.r){p.y=-p.r;p.vy=Math.abs(p.vy)*.5;}
+   if(p.shotActive&&Math.hypot(p.vx,p.vy)<this.cfg.shotMinSpeed)p.shotActive=false;
+   if(p.x<p.r||p.x>this.cfg.width-p.r){p.x=Math.max(p.r,Math.min(this.cfg.width-p.r,p.x));p.vx*=-.5;p.shotActive=false;}
+   if(p.y<-p.r){p.y=-p.r;p.vy=Math.abs(p.vy)*.5;p.shotActive=false;}
   }
   this.contacts();
  }
