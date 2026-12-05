@@ -1,6 +1,28 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Catalog migration parity: legacy forms, route rewards, mass and sale values.
+ {
+ const session=createSession({mode:"fling",config:{initialCount:0,quotaCount:0}});
+ for(const family of ["Fe","Cu","C","Fuel"])for(let tier=1;tier<=(family==="Fuel"?1:4);tier++){
+  const item=session.spawn(80,100,family);item.tier=tier;
+  const def=session.definitionFor(item);
+  assert(def.value===session.cfg.prices[tier-1]&&session.bodyMass(item)===(session.cfg.materialMass[family]??1)*session.cfg.tierMassScale[tier-1],"legacy catalog value/mass parity");
+  assert(def.fuelEnergy===(family==="Fuel"?45:family==="C"?session.cfg.fuel[tier-1]:0),"legacy fuel parity");
+  assert(def.repairBreach===(family==="Fe"?tier:0)&&def.repairHull===def.repairBreach*10,"legacy repair parity");
+  assert(def.routes.includes("processor")===(tier===1&&(family==="C"||family==="Cu")),"legacy processor capability");
+  session.energy=0;session.breach=10;session.hull=0;
+  if(def.routes.includes("reactor")){assert(session.route(item.id,"reactor").ok&&session.energy===Math.min(100,def.fuelEnergy),"route uses bound fuel reward");}
+  else if(def.routes.includes("repair")){assert(session.route(item.id,"repair").ok&&session.breach===10-def.repairBreach&&session.hull===def.repairHull,"route uses bound repair reward");}
+  else{assert(!session.route(item.id,"reactor").ok&&!session.route(item.id,"repair").ok,"incompatible destinations retained");assert(session.route(item.id,"cargo",0).ok&&session.snapshot().value===def.value,"sale uses bound definition value");session.cargo[0]=null;}
+ }
+ const bound=session.catalog;
+ for(const family of ["Fe","Cu","C"])for(let tier=1;tier<=4;tier++){
+  const def=bound.form(family,tier),left={members:[{id:1,definitionId:def.id},{id:2,definitionId:def.id}]},right={members:[{id:3,definitionId:def.id}]};
+  const plan=bound.resolve(left,right);
+  assert(tier===4?plan.kind==="failed":plan.kind==="complete"&&plan.outputs[0]===bound.form(family,tier+1).id,"legacy recipe binding parity");
+ }
+ }
  const a=createSession({seed:7}),b=createSession({seed:7});for(let i=0;i<600;i++){a.tick();b.tick();}assert(JSON.stringify(a.snapshot())===JSON.stringify(b.snapshot()),"determinism");
  const s=createSession({config:{quotaCount:0}});s.items=[];const p=[s.spawn(40,100,"Fe"),s.spawn(140,100,"Fe"),s.spawn(240,100,"Fe")],block=s.spawn(90,100,"Cu");assert(!s.merge(p.map(x=>x.id)).ok,"blocker");block.y=160;assert(s.merge(p.map(x=>x.id)).ok,"merge");const out=s.items.find(x=>x.tier===2);assert(s.route(out.id,"cargo",0).ok,"cargo");s.end("test");assert(s.payout===9&&s.cargo.every(x=>!x),"automatic sale");s.end("again");assert(s.payout===9,"idempotence");
  const f=createSession({mode:"fling",config:{spawnEvery:1000,attackMin:1000,attackMax:1000}});f.items=[];f.nextSpawn=1000;

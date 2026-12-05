@@ -7,7 +7,7 @@ const subset=(a,b)=>[...a].every(([id,n])=>(b.get(id)||0)>=n);
 const same=(a,b)=>subset(a,b)&&subset(b,a);
 const clone=value=>JSON.parse(JSON.stringify(value));
 const compareItems=(a,b)=>a.id-b.id;
-const routes=new Set(["cargo","reserve","recovery","reactor","repair","quota"]);
+const routes=new Set(["cargo","reserve","recovery","reactor","repair","quota","processor"]);
 function bindCatalog(definitions,recipes){
  const defs=new Map(),bound=[];
  for(const raw of definitions){
