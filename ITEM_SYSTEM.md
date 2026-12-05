@@ -75,3 +75,5 @@ Attribute/effect bindings must resolve to strongly typed registered contracts at
 ## 7. Recipe integration (A04 draft)
 
 See [RECIPE_SYSTEM.md](RECIPE_SYSTEM.md) for counted exact definition references, designated target roles, atomic transformation, mixed partial bodies and compound completion with explicit best-recipe priority, declared outputs and preserved leftovers, plus failed-contact demerge and scatter of original instances. This uses the existing instance/body distinction and preserves item ownership. A04 rules are proposed, pending review; do not treat them as implemented.
+
+A partial field body may optionally carry authoritative stability creation/expiry ticks as transient core state (A04/A05 experiment), not an item property or UI timer. Expiry releases original constituent instances via the common demerge operation; completed items do not inherit partial expiry. Presentation maps partial state and breakup events to reusable cosmetic effects; no gameplay dependency on animation. See [RECIPE_SYSTEM.md](RECIPE_SYSTEM.md).
