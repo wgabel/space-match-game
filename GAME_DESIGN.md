@@ -20,6 +20,8 @@ The processing area creates natural time pressure: resources eventually reach it
 
 Primary interaction: draw a line connecting three matching moving items; other items can obstruct connections. Clear blockers by merging them or quickly tapping to nudge them a small distance in a seeded random direction. Draw a distinct routing line from an item to a machine or cargo destination; accepted items rapidly travel there. See [INTERACTION_DESIGN.md](INTERACTION_DESIGN.md) for initial gesture policies and replaceable interaction architecture. Exact gesture thresholds, orientation, belt geometry and layout remain subject to playtesting.
 
+Alternative under evaluation: select and fling minerals toward matching minerals using lightweight 2D physics. Line and fling interaction prototypes will be compared before choosing a final control scheme; see [INTERACTION_DESIGN.md](INTERACTION_DESIGN.md).
+
 ## 3. Materials and transformation
 
 Merge exactly three items of the same family and tier into one item of the next tier. The output remains available in the processing area. Merging increases sale value and compresses three cargo-equivalent units into one. No direct merging inside storage. Highest-tier items cannot be merged further until new tiers are introduced.
