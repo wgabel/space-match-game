@@ -88,3 +88,7 @@ Keep normalized convex rock shapes and compound semi-merge geometry in the porta
 ### Equipment effects and between-run application state
 
 See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md). Equipment instances and loadouts belong to persistent progression; each run receives a validated immutable loadout and its own effect state. Use typed parameterized effect handlers at actual rule boundaries (intake, drift, target anchoring, quota admission, damage) rather than UI flags or global config mutation. Activation commands validate target/cost/cooldown and resolve deterministic lifetimes using simulation time. Events and snapshots describe ability state; adapters own input targeting and animation only. Map adjacency, engine gating, purchases and idempotent departure payment belong to portable between-run application services. Preserve exclusive recovery vs sale and versioned persistence.
+
+### General item contract (A02 proposal)
+
+See [ITEM_SYSTEM.md](ITEM_SYSTEM.md) for the proposed definition/instance/body separation, typed capabilities, exclusive ownership, external recipes and equipment references. Review this contract before generalizing the prototype's family/tier records. No class per catalog item, renderer-owned rules or speculative generic scripting system. This draft is not an implemented or approved contract yet.
