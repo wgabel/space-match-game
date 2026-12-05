@@ -1,0 +1,35 @@
+# Interaction design — initial playtest baseline
+
+Read alongside [GAME_DESIGN.md](GAME_DESIGN.md) and [ARCHITECTURE.md](ARCHITECTURE.md). This replaces tap-three selection as the primary merge interaction. Gesture details are provisional and must remain easy to change after playtesting.
+
+## Established behavior
+
+- Merge by dragging a continuous line between three moving items of the same family and tier.
+- Other items can obstruct a connection; clearing them by merging or nudging is part of the spatial puzzle.
+- A quick tap on an item nudges it a small distance in a random direction.
+- Dragging from an item to a reactor or other machine draws a visually distinct routing line; upon accepted delivery the item moves quickly to the destination.
+- Additional controls and gesture variants are expected to evolve after playthroughs.
+
+## Initial policies to test
+
+Merge gesture: start on a live processing item; select matching items in order; preview a line and obstruction state. Start with straight segments between item centers, not freehand paths that trivially bypass blockers. Nonselected item footprints block segments; selected endpoints are exempt. Highlight the blocker, keep the already valid prefix, and permit retreat/backtracking or cancellation. Three distinct matching items are required; release commits the merge if all segments and items remain valid. Output appears near the last selected item's position (provisional). Moving items continue to move; attached lines follow them. Re-evaluate obstruction against authoritative logical positions when committing. Do not silently merge an invalid path. Test alternatives: immediate commit on third item, free-form tracing, temporary locking of selected items, forgiving hit areas or grace windows.
+
+Quick tap: distinguish tap from drag with configurable movement and duration thresholds. On release of a tap, send a NudgeMaterial command. Core applies a small seeded random displacement/impulse, constrained to legal positions and without extending item lifetime. A nudge does not merge or consume the item. Test displacement, cooldown, and whether repeated taps trivialize obstacles. Initially use simple logical footprints and bounded movement; detailed physics is not necessary.
+
+Routing gesture: draw from one material toward a valid machine, repair target or cargo slot. Preview destination acceptance, use a distinct line style from merging (e.g. blue dashed line for routing versus solid green merge, plus invalid red broken line). Release over a valid destination commits a RouteMaterial command. Rapid visual travel follows acceptance; source is no longer available for other actions and consumption/deposit happens exactly once. Initial policy: routing is not blocked by intervening ores (the obstruction mechanic applies to merging); evaluate that assumption during playtesting. Invalid/full/incompatible target leaves item in source state. Do not require carrying a material under the finger or open a modal.
+
+Gesture ambiguity: a drag starts provisionally from an item, then switches preview mode based on compatible items/destination hit. Initial rule: a route starts from one item only; once a second merge item is selected, backtrack to one or cancel before routing. Empty-space release, OS cancel, expired source, or ended run cancels without resource loss. A single tap nudges; a drag that happens to end near the start is not a tap. Support pointer/mouse and touch using the same semantic behavior.
+
+## Architecture
+
+Separate raw device input, gesture interpretation, interaction rules and presentation. Use engine-neutral pointer samples (phase, pointer ID, logical position, timestamp), mapping device coordinates in the adapter. A small gesture state machine (Idle, Pressed, Dragging/Linking, Routing, canceled/completed transitions) resolves ambiguous input. The replaceable interaction controller owns only transient gesture state and uses snapshots/queries plus commands; no resource mutation.
+
+Use Strategy at genuine variation points: gesture interpretation/commit policy and authoritative connection validation policy. Geometry and obstruction checks affecting gameplay belong in the portable simulation, not engine collision or UI hit testing. The same authoritative policy provides previews and commit validation; core validates current IDs, positions, paths, family/tier, energy and destination compatibility. If freeform paths are later supported, pass portable path samples as required by the selected rule. Configuration owns touch thresholds, line clearance, nudge amplitude and visual travel time where relevant; separate gameplay and visual parameters.
+
+Commands: MergeMaterials (ordered IDs and required connection data), NudgeMaterial (ID), RouteMaterial (ID, destination ID). Preview queries are nonmutating. Observer/domain events notify presentation of accepted merges, nudges, routing, material expiry and rejection; visual feedback never determines success. Animation is presentation-only initially; if travel time later affects gameplay, explicitly model reserved/in-transit state in core.
+
+Composition root chooses policies/controller implementations. Do not build a generic gesture framework or global event bus upfront. Prefer a small cohesive controller with replaceable policies and pure geometry helpers, then extract additional abstractions as new gestures warrant.
+
+## Acceptance and playtesting
+
+Tests cover tap versus drag, one/two/three distinct items, mismatched items, segment crossing blockers, moving/expired blockers or targets, stale commands, backtracking/cancel, seeded nudge bounds, incompatible/full destinations, routing exactly once, and deterministic outcomes without an engine. Input controller tests use synthetic pointer sequences and fake snapshots/command sink. Adapter tests check screen-to-logical mapping and feedback. Tune line clearance, drag threshold, motion speed, density, nudge strength, commit timing and route feedback in actual play. Never treat a visual animation callback as an authoritative game action.
