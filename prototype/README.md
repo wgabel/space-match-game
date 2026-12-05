@@ -21,3 +21,7 @@ Playtest iteration 4: a narrow company quota chute replaces the open bottom edge
 Playtest iteration 5: select Level 1 (Training, 3 initial ores, 5 s drops, cap 8), Level 2 (Standard, 6, 3 s, cap 14) or Level 3 (Busy, 9, 1.5 s, cap 22) before starting. Lower levels also reduce energy drain and delay pirate attacks. Drops arrive inside a marked intake zone without overlap, with a brief cosmetic landing animation; the visible top boundary reflects upward shots. No persistent level unlocks yet.
 
 Playtest iteration 5 also replaces square minerals with faceted rock polygons. The same convex vertices drive drawing, actual edge collision, line obstruction and hit tests. Semi-merges have two overlapping polygon pieces. No rotational rigid-body physics yet. The single-file build also syntax-checks the actual inlined game script.
+
+### P1 collision experiment
+
+Wrong active shots now bounce singles intact or scatter incomplete pairs into their represented original quantities. Scatter is passive and does not create secondary merges; blocked placement falls back to intact bounce. Merge impacts use mass-weighted velocities with energy loss; contacts use mass-dependent impulses. Existing recipes, pullback launch speeds and run rules remain. This is a legacy quantity-model experiment, not yet full instance-level recipe migration. Actual heavy salvage items are not implemented; a headless heavy-mass fixture verifies the response. See ../PHYSICS_EXPERIMENTS.md.
