@@ -15,7 +15,7 @@ class GestureController{
  down(p,id,s){
   if(this.g||!game||s.status!=='running')return;
   const a=itemAt(p,s),z=zoneAt(p);
-  // Tap a destination after selecting a mineral; a pull from a field mineral always aims.
+  // A tap can route a selected mineral; a drag onto a destination also routes.
   if(game.mode==='fling'&&z&&this.selected!==null&&this.selected!==a?.id){
    this.g={pointer:id,ids:[this.selected],start:p,point:p,moved:false,tapTarget:z};return;
   }
@@ -40,10 +40,10 @@ class GestureController{
   const item=g.ids[0],z=zoneAt(p);
   if(g.tapTarget){if(!g.moved&&z===g.tapTarget)this.deliver(item,z,s);}
   else if(!g.moved){if(game.mode==='line')game.nudge(item);else this.selected=this.selected===item?null:item;}
+  else if(z&&g.ids.length===1)this.deliver(item,z,s);
   else if(game.mode==='fling'&&g.field){
    game.fling(item,p.x-g.start.x,p.y-g.start.y);this.selected=null;
   }
-  else if(z&&g.ids.length===1)this.deliver(item,z,s);
   else if(g.ids.length===1&&!s.items.some(a=>a.id===item)&&p.y>=top&&p.y<=top+CFG.height){game.route(item,'field');this.selected=null;}
   else if(game.mode==='line'&&g.ids.length===3)game.merge(g.ids);
   this.reset();
@@ -55,7 +55,7 @@ canvas.addEventListener('pointermove',e=>{if(game)gestures.move(pos(e),e.pointer
 canvas.addEventListener('pointerup',e=>{if(game)gestures.up(pos(e),e.pointerId,game.snapshot());});
 canvas.addEventListener('pointercancel',()=>gestures.reset());
 canvas.addEventListener('lostpointercapture',()=>gestures.reset());
-function start(){game=createSession({mode:mode.value,seed:42});gestures.reset();gestures.selected=null;transfers=[];impacts=[];feedback='';acc=0;game.subscribe(e=>{if(e.type==='attack')feedback='PIRATE ATTACK — repair hull';else if(e.type==='rejected')feedback=e.reason;else if(e.type==='merged')feedback='MERGED';else if(e.type==='joined')feedback='2/3 — KEEP GOING';else if(e.type==='destroyed'){feedback='WRONG COLLISION — MINERALS LOST';impacts.push({x:e.x,y:e.y+top,at:performance.now()});}else return;feedbackUntil=performance.now()+1500;});help.textContent=mode.value==='line'?'Draw through 3 matching ores. Tap to nudge. Drag to machines or cargo.':'Pull back and release to shoot. Wrong impacts destroy both. Tap a mineral, then a machine or cargo slot to transfer.';}
+function start(){game=createSession({mode:mode.value,seed:42});gestures.reset();gestures.selected=null;transfers=[];impacts=[];feedback='';acc=0;game.subscribe(e=>{if(e.type==='attack')feedback='PIRATE ATTACK — repair hull';else if(e.type==='rejected')feedback=e.reason;else if(e.type==='merged')feedback='MERGED';else if(e.type==='joined')feedback='2/3 — KEEP GOING';else if(e.type==='destroyed'){feedback='WRONG COLLISION — MINERALS LOST';impacts.push({x:e.x,y:e.y+top,at:performance.now()});}else return;feedbackUntil=performance.now()+1500;});help.textContent=mode.value==='line'?'Draw through 3 matching ores. Tap to nudge. Drag to machines or cargo.':'Pull back within the field to shoot. Drag to a machine or cargo slot to transfer. Wrong impacts destroy both.';}
 document.querySelector('#restart').onclick=start;
 function rect(x,y,w,h,fill,stroke){ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);}}
 function text(t,x,y,size=11,color='#dce6ee',align='left'){ctx.font=size+'px system-ui';ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(t,x,y);}
@@ -82,7 +82,12 @@ function draw(now){rect(0,0,W,H,'#192128');if(!game){text('Choose a mode and pre
  if(g?.moved&&!g.tapTarget){
   const points=g.ids.map(id=>itemPos(id,s)).filter(Boolean);
   if(points.length){
-   if(game.mode==='fling'&&g.field){
+   const destination=g.ids.length===1?zoneAt(g.point):null;
+   if(destination){
+    const center={x:destination.x+destination.w/2,y:destination.y+destination.h/2};
+    line([points[0],center],'#7bc6ff',[6,4]);
+    ctx.strokeStyle='#7bc6ff';ctx.lineWidth=2;ctx.strokeRect(destination.x+1,destination.y+1,destination.w-2,destination.h-2);
+   }else if(game.mode==='fling'&&g.field){
     const shot=game.shotPreview(g.point.x-g.start.x,g.point.y-g.start.y);
     if(shot){
      const origin=points[0],speed=Math.hypot(shot.vx,shot.vy),length=35+shot.power*135;
