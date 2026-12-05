@@ -100,3 +100,5 @@ Phase 0.2: select an engine-independent stack and first target adapter. Do not s
 - [ ] 1.6c Playtest physical quota chute and floor accumulation in both modes. Tune opening width, delivery targets, violations, intake congestion and run-end fines; verify fair opportunities for required deliveries.
 - [ ] 4.5 Define between-run expedition access rules and material entry costs with engine requirements; distinguish retained travel resources from commercial cargo sold automatically.
 - [ ] 6.10 Configure sector-specific company quota, entry resource costs, engine capability requirements and penalties; balance increased difficulty against potential earnings.
+
+- [ ] 1.6d Playtest selectable Training, Standard and Busy profiles; validate slower arrivals, lower population, later hazards and a visible ceiling with non-overlapping in-field drops. Tune levels based on human feedback; persistent unlocks remain a progression task.
