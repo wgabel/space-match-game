@@ -77,3 +77,7 @@ Render minerals as faceted rock pieces, with different silhouettes per family. S
 ## Future skill bar interaction
 
 See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md). A compact bar outside the field displays equipped active skills, duration/cooldown and charges. Tap a non-targeted skill to activate; tap a targeted skill then choose a valid field item or cancel. Targeting must not also fling, nudge, merge or route. Core validates activation and owns effect lifetimes; rejected/canceled targets do not consume cost or cooldown. Passive indicators are noninteractive. Test with one targeted and one untargeted skill before expanding.
+
+## Visual discoverability and material behavior (A03)
+
+See [ORE_SYSTEM.md](ORE_SYSTEM.md). Teach one mechanic at a time with contextual visual cues rather than required reading. On aim/selection, communicate compatible targets/destinations and incompatible-impact danger through shape, icon and outline; show missing ingredients and candidate output for partial recipes. Preview from authoritative rule queries, not duplicated UI logic. Raw/refined physical forms are recognizable without labels; optional accessible text remains. Different physical responses use shared collision rules and data-driven mass/launch parameters; no material-specific damage-resistance exceptions initially. A05 validates actual touch feel and geometry.
