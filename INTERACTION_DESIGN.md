@@ -81,3 +81,7 @@ See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md). A compact bar 
 ## Visual discoverability and material behavior (A03)
 
 See [ORE_SYSTEM.md](ORE_SYSTEM.md). Teach one mechanic at a time with contextual visual cues rather than required reading. On aim/selection, communicate compatible targets/destinations and incompatible-impact danger through shape, icon and outline; show missing ingredients and candidate output for partial recipes. Preview from authoritative rule queries, not duplicated UI logic. Raw/refined physical forms are recognizable without labels; optional accessible text remains. Different physical responses use shared collision rules and data-driven mass/launch parameters; no material-specific damage-resistance exceptions initially. A05 validates actual touch feel and geometry.
+
+## Direct-contact recipe preview (A04 draft)
+
+See [RECIPE_SYSTEM.md](RECIPE_SYSTEM.md). Use one authoritative recipe query for compatible partial, compatible completion, blocked/ambiguous and destructive contact previews; no UI-specific recipe table. Selected partials show ghost ingredient/output icons; avoid persistent overlays on unselected objects. Restore a non-launchable target by hitting it with each required ingot in either order. The proposed mixed pair+pair overflow rule preserves one leftover when a unique completion exists and blocks ambiguous contacts safely. Existing interaction experiments are unchanged until reviewed and playtested.
