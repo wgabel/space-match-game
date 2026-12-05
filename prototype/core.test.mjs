@@ -163,6 +163,36 @@ function checks(createSession,assert){
  const completed=calm.items[0];assert(completed.tier===2&&!completed.shotActive&&Math.hypot(completed.vx,completed.vy)<=45.000001,"completed merge loses shot eligibility and is speed capped");
  const nearby=calm.spawn(completed.x+20,completed.y,"Cu");nearby.units=2;nearby.r=17;
  calm.contacts();assert(calm.items.length===2&&nearby.units===2&&calm.stats.failedContacts===0,"completed product cannot trigger a new breakup");
+ // Timed partials use fixed ticks, not UI time; expiry precedes new contacts.
+ {
+ const config={initialCount:0,partialLifetime:20,spawnEvery:1000,attackMin:1000,attackMax:1000,drift:0,energyDrain:0,quotaCount:0};
+ const make=()=>{const s=createSession({mode:"fling",config});const a=s.spawn(100,100,"Fe");s.spawn(120,100,"Fe");s.fling(a.id,-40,0);s.contacts();s.items[0].vx=s.items[0].vy=0;s.items[0].shotActive=false;return s;};
+ const timer=make(),initial=timer.items[0],id=initial.id,events=[];
+ timer.subscribe(e=>events.push(e.type));
+ assert(initial.expiresAtTick===1200&&timer.snapshot().items[0].stability===1,"20-second fixed tick lifetime");
+ for(let i=0;i<1199;i++)timer.tick();
+ assert(timer.get(id)===initial&&timer.snapshot().items[0].stability>0,"not expired one tick early");
+ assert(timer.fling(id,-40,0).ok&&initial.expiresAtTick===1200,"fling does not renew stability");
+ timer.tick();
+ assert(!timer.get(id)&&timer.items.length===2&&timer.items.every(p=>p.units===1&&!p.shotActive&&p.expiresAtTick===undefined),"expiry releases both units, retires old body, clears timers");
+ assert(timer.stats.expired===1&&events.filter(x=>x==="partialExpired").length===1,"expiry exactly once");
+ timer.tick();assert(timer.stats.expired===1&&!timer.fling(id,-40,0).ok,"stale launch cannot target released body");
+ const complete=make();complete.spawn(120,100,"Fe");complete.fling(complete.items[0].id,-40,0);complete.contacts();
+ assert(complete.items.length===1&&complete.items[0].tier===2&&complete.items[0].expiresAtTick===undefined,"completion retires expiry");
+ const wrong=make();wrong.spawn(120,100,"Cu");wrong.fling(wrong.items[0].id,-40,0);wrong.contacts();
+ assert(wrong.items.length===3&&wrong.items.every(p=>p.expiresAtTick===undefined),"failed contact clears stability of all fragments");
+ const blocked=make(),body=blocked.items[0];blocked.cfg.width=30;blocked.cfg.height=30;body.x=body.y=15;blocked.tickIndex=1200;
+ blocked.expirePartials();assert(blocked.items.length===1&&blocked.stats.expired===0&&!blocked.fling(body.id,-40,0).ok,"blocked expiry retains a nonlaunchable compound");
+ blocked.cfg.width=360;blocked.cfg.height=392;body.x=body.y=100;
+ const incoming=blocked.spawn(120,100,"Fe");blocked.fling(incoming.id,-40,0);blocked.contacts();
+ assert(blocked.items.length===2&&body.units===2&&blocked.contactPreview(incoming.id,body.id)==="bounce","expired pending body cannot merge");
+ blocked.expirePartials();assert(blocked.items.length===3&&blocked.stats.expired===1,"blocked expiry retries when placement opens");
+ const untimed=createSession({mode:"fling",config:{...config,partialLifetime:0}});
+ const u=untimed.spawn(100,100,"Fe");untimed.spawn(120,100,"Fe");untimed.fling(u.id,-40,0);untimed.contacts();
+ assert(untimed.snapshot().items[0].stability===null,"untimed default comparison");
+ const first=make(),second=make();for(let i=0;i<1201;i++){first.tick();second.tick();}
+ assert(JSON.stringify(first.snapshot())===JSON.stringify(second.snapshot()),"timed replay deterministic");
+ }
  const edge=createSession({config:{initialCount:0}});
  const tooFar=edge.spawn(150,edge.cfg.height-14,"Fe");edge.resolveFloor();
  assert(edge.get(tooFar.id)&&edge.quota.delivered===0,"item must fit inside narrow opening");
