@@ -53,6 +53,10 @@ MVP gate: mining, merging, processing, fueling, random-event response and cargo 
 - [ ] 4.3 Balance upgrade prices and trade-offs; test that upgrades are neither mandatory nor trivially dominant.
 - [ ] 4.4 Add run history/high score and improve replayability.
 
+- [ ] 4.6 Implement persistent equipment recovery and inventory; distinguish recovered equipment from automatically sold cargo; add validated pre-run engine/module loadout.
+- [ ] 4.7 Prototype passive intake/conveyor modifier, targeted tractor clamp and automatic quota flicker using portable effect handlers; verify deterministic durations, cooldowns, costs, quota interception and target replacement. Add compact skill bar, target/cancel interaction and passive loadout details.
+- [ ] 4.8 Add a small fixed connected space map with starter asteroid field, salvage destination and station; validate route adjacency, engine requirements and travel costs before departure. Station purchases and loadout changes between runs only; test persistent state and exactly-once payment/settlement.
+
 ## Phase 5 — Crafting and specialized machines
 
 - [ ] 5.1 Define exact mixed-material recipes and machine costs; implement one assembler/fuel recipe.
@@ -104,3 +108,5 @@ Phase 0.2: select an engine-independent stack and first target adapter. Do not s
 - [ ] 1.6d Playtest selectable Training, Standard and Busy profiles; validate slower arrivals, lower population, later hazards and a visible ceiling with non-overlapping in-field drops. Tune levels based on human feedback; persistent unlocks remain a progression task.
 
 - [ ] 1.6e Playtest irregular mineral silhouettes with shared polygon collision/line obstruction geometry and compound semi-merges. Assess precision, edge contacts, visual readability and whether angular motion is warranted. Regression tests cover circle false positives and actual overlaps.
+
+- [ ] 6.11 Expand equipment-granted active/passive abilities, sector-specific recovered modules and station stock after foundational progression and salvage recipes work. Test forcefield, drop-weight modifiers, stacking caps and alternate loadout strategies; premium equipment must remain optional for basic progression. See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md).
