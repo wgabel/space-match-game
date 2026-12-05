@@ -97,3 +97,7 @@ See [PHYSICS_EXPERIMENTS.md](PHYSICS_EXPERIMENTS.md) for the next ordered physic
 ### Revised P1 collision motion
 
 Every join/refinement loses movement energy: use mass-weighted incoming velocity times a configurable retention factor. Ordinary impacts use one inverse-mass-weighted normal impulse and penetration correction, with common restitution. The same rule allows light ore to rebound from a heavy engine while hardly moving it; anchored targets later use zero inverse mass. No rotational dynamics. Failed compounds scatter passively without deletion, or bounce intact if there is no legal placement. See PHYSICS_EXPERIMENTS.md. P1 preserves launch mapping; mass-dependent launching remains P3.
+
+### P1 retest and unresolved physical feel
+
+User accepts fling feel provisionally, notes an unresolved subjective lack of satisfaction and suggests missing rotation or later 2.5D may contribute. Do not infer the cause or change tuning blindly. P2 addresses visually distinct Fe/C and feedback; compare cosmetic rotation/depth cues separately from true planar rotation (which affects geometry and must be modeled in core). Keep the shared logical geometry truthful and maintain existing gesture behavior. See PHYSICS_EXPERIMENTS.md and ARCHITECTURE.md.
