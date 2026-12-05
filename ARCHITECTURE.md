@@ -92,3 +92,7 @@ See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md). Equipment inst
 ### General item contract (A02 proposal)
 
 See [ITEM_SYSTEM.md](ITEM_SYSTEM.md) for the proposed definition/instance/body separation, typed capabilities, exclusive ownership, external recipes and equipment references. Review this contract before generalizing the prototype's family/tier records. No class per catalog item, renderer-owned rules or speculative generic scripting system. This draft is not an implemented or approved contract yet.
+
+### Universal data-driven effects and attributes
+
+See [EFFECT_SYSTEM.md](EFFECT_SYSTEM.md). Item definitions (including ordinary ores), equipment, hazards and other explicit sources bind reusable typed effects/abilities as data. Gameplay systems consume registered attribute queries and explicit deterministic rule hooks, rather than coupling to source-specific classes or fields. A continuous equipped modifier is scoped to its source lifetime, not a permanent mutation of base values; timed effects and instant state changes are distinct. Use composition, typed strategies/conditions, validated command execution and controlled trigger dispatch; do not build arbitrary scripts, reflection-based property mutation or an unbounded event bus. Unknown registered IDs/operations must fail validation. New combinations of supported effects need data only; genuinely new behavior needs a tested handler/consumer. A12 owns detailed rules and acceptance, A02 the shared definition contract.
