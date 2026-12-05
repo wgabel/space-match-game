@@ -24,9 +24,13 @@ No engine-specific types, scene references, engine clocks, physics callbacks, UI
 
 Use an explicit simulation clock and fixed logical tick or deterministic step API. Rendering frame rate, input polling and visual interpolation must not change rules. Supply a seeded random source for mining and events; define event ordering and rounding where needed. Process commands at a documented tick boundary. A run started with identical config, seed and command sequence must reproduce the same logical outcome.
 
-Example commands: StartExpedition, SelectMaterial, MergeMaterials, RouteMaterial, RetrieveCargo, ToggleMachine, RouteRepairMaterial, Restart. Any optional voluntary end command is subject to game design. Commands validate authoritative state, return a documented result and do not let the UI mutate state. Selection can be presentation-local unless it affects authoritative rules; the merge command always validates IDs, matching family/tier, availability and required power.
+Example commands: StartExpedition, MergeMaterials, NudgeMaterial, RouteMaterial, RetrieveCargo, ToggleMachine, RouteRepairMaterial, Restart. Any optional voluntary end command is subject to game design. Commands validate authoritative state, return a documented result and do not let the UI mutate state. Selection can be presentation-local unless it affects authoritative rules; the merge command always validates IDs, matching family/tier, availability and required power.
 
 Expose read-only snapshots and stable IDs for presentation and queries, and domain/application events (e.g. MaterialMerged, ReactorLow, CargoChanged, HazardStarted, HullDamaged, RepairCompleted, RunEnded, CargoSold) for feedback. Events are outputs, not UI callbacks that control gameplay. A visual animation may be skipped or replaced without affecting outcomes.
+
+## 3a. Replaceable interaction policies
+
+See [INTERACTION_DESIGN.md](INTERACTION_DESIGN.md). Separate raw pointer adaptation, gesture state machine, replaceable interaction policy, authoritative connection/obstruction geometry and command validation. Core handles nudging deterministically. Observer/domain events drive feedback; Strategy and State patterns enable behavior replacement. Presentation must never authorize a merge, route or nudge. Test gestures with synthetic pointer samples and core rules headlessly.
 
 ## 4. Data and persistence
 
