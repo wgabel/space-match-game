@@ -1,4 +1,4 @@
-import {createSession,CFG} from './core.mjs';
+import {createSession,CFG,rockPieces,rockHit} from './core.mjs';
 const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d'),mode=document.querySelector('#mode'),level=document.querySelector('#level'),help=document.querySelector('#help');
 const W=360,H=620,top=65;
 const zones=[{target:'reactor',x:5,y:462,w:112,h:47},{target:'processor',x:124,y:462,w:112,h:47},{target:'repair',x:243,y:462,w:112,h:47},...Array.from({length:8},(_,index)=>({target:'cargo',index,x:6+(index%8)*44,y:535,w:40,h:35})),...Array.from({length:3},(_,index)=>({target:'reserve',index,x:123+index*44,y:579,w:40,h:34}))];
@@ -7,7 +7,7 @@ let game=null,frame=0,last=0,acc=0,feedback='',feedbackUntil=0,transfers=[],impa
 const inside=(p,z)=>p.x>=z.x&&p.x<=z.x+z.w&&p.y>=z.y&&p.y<=z.y+z.h;
 const zoneAt=p=>zones.find(z=>inside(p,z));
 function pos(e){const r=canvas.getBoundingClientRect();const scale=Math.min(r.width/W,r.height/H);return {x:(e.clientX-r.left-(r.width-W*scale)/2)/scale,y:(e.clientY-r.top-(r.height-H*scale)/2)/scale};}
-function itemAt(p,s){const z=zoneAt(p);if(z?.target==='cargo'||z?.target==='reserve')return s[z.target][z.index];if(p.y<top||p.y>top+CFG.height)return null;return [...s.items].reverse().find(a=>Math.hypot(a.x-p.x,a.y+top-p.y)<a.r+5);}
+function itemAt(p,s){const z=zoneAt(p);if(z?.target==='cargo'||z?.target==='reserve')return s[z.target][z.index];if(p.y<top||p.y>top+CFG.height)return null;const items=[...s.items].reverse();return items.find(a=>rockHit(a,p.x,p.y-top))??items.find(a=>rockHit(a,p.x,p.y-top,5));}
 function itemPos(id,s){const a=s.items.find(a=>a.id===id);if(a)return {x:a.x,y:a.y+top};for(const target of ['cargo','reserve']){const i=s[target].findIndex(a=>a?.id===id);if(i>=0){const z=zones.find(z=>z.target===target&&z.index===i);return {x:z.x+z.w/2,y:z.y+z.h/2};}}return null;}
 class GestureController{
  constructor(){this.reset();this.selected=null;}
@@ -59,19 +59,27 @@ function start(){game=createSession({mode:mode.value,level:Number(level.value),s
 document.querySelector('#restart').onclick=start;
 function rect(x,y,w,h,fill,stroke){ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);}}
 function text(t,x,y,size=11,color='#dce6ee',align='left'){ctx.font=size+'px system-ui';ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(t,x,y);}
+// Use the simulation's normalized rock outlines; interior facets are cosmetic.
 function ore(a,x,y,r=14,selected=false){
- const color=colors[a.family]||'#fff';
- if(a.units===2){
-  // One simulation body, two overlapping mineral silhouettes for prototype artwork.
-  const half=r*.72,offset=r*.28;
-  ctx.lineWidth=2;ctx.strokeStyle=selected?'#7bffce':color;ctx.fillStyle='#202c35';
-  ctx.beginPath();ctx.rect(x-half-offset,y-half-offset,half*2,half*2);ctx.fill();ctx.stroke();
-  ctx.beginPath();ctx.rect(x-half+offset,y-half+offset,half*2,half*2);ctx.fill();ctx.stroke();
-  text(a.family+' '+a.tier,x,y+2,10,color,'center');text('2/3',x,y+13,9,color,'center');
-  return;
+ const color=colors[a.family]||'#fff',pieces=rockPieces(a);
+ ctx.save();ctx.translate(x,y);
+ for(const poly of pieces){
+  ctx.beginPath();poly.forEach(([px,py],i)=>i?ctx.lineTo(px*r,py*r):ctx.moveTo(px*r,py*r));ctx.closePath();
+  ctx.fillStyle=a.units===2?'#202c35':color;ctx.fill();
+  if(a.units!==2){
+   ctx.save();ctx.clip();
+   for(let i=0;i<poly.length;i+=2){
+    const p=poly[i],q=poly[(i+1)%poly.length];
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(p[0]*r,p[1]*r);ctx.lineTo(q[0]*r,q[1]*r);ctx.closePath();
+    ctx.fillStyle=i%4===0?'rgba(255,255,255,.13)':'rgba(0,0,0,.13)';ctx.fill();
+   }
+   ctx.restore();
+  }
+  ctx.strokeStyle=selected?'#7bffce':a.units===2?color:'#14212b';ctx.lineWidth=selected||a.units===2?1.8:1;ctx.stroke();
  }
- rect(x-r,y-r,r*2,r*2,color,selected?'#7bffce':'#26333f');
- text(a.family==='Fuel'?'FUEL':a.family+' '+a.tier,x,y+4,10,'#101820','center');
+ text(a.family==='Fuel'?'FUEL':a.family+' '+a.tier,0,a.units===2?1:4,10,a.units===2?color:'#101820','center');
+ if(a.units===2)text('2/3',0,12,9,color,'center');
+ ctx.restore();
 }
 function line(points,color,dash=[]){if(points.length<2)return;ctx.beginPath();ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=3;ctx.moveTo(points[0].x,points[0].y);for(const p of points.slice(1))ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash([]);}
 function draw(now){rect(0,0,W,H,'#192128');if(!game){text('Choose a mode and press Start',180,280,16,'#dce6ee','center');return;}const s=game.snapshot();text('ENERGY '+Math.ceil(s.energy)+'%',7,14);text('HULL '+Math.ceil(s.hull)+'%',188,14);rect(7,20,165,8,'#374653');rect(7,20,165*s.energy/100,8,'#77c6a5');rect(188,20,165,8,'#374653');rect(188,20,165*s.hull/100,8,s.breach?'#e27164':'#77c6a5');text(s.breach?'PIRATES — repair demand: '+s.breach+' iron units':'LEVEL '+s.level+' · '+s.levelName.toUpperCase()+'  •  '+Math.floor(s.time)+'s',7,45,11,s.breach?'#ff9383':'#aab9c5');
@@ -88,7 +96,7 @@ function draw(now){rect(0,0,W,H,'#192128');if(!game){text('Choose a mode and pre
   const age=a.droppedAt===undefined?s.intake.animation:Math.max(0,s.time-a.droppedAt);
   const f=Math.min(1,age/s.intake.animation);
   if(f<1){ctx.save();ctx.globalAlpha=(1-f)*.45;ctx.fillStyle='#101820';ctx.beginPath();ctx.ellipse(a.x,a.y+top+4,a.r*.9,a.r*.5,0,0,Math.PI*2);ctx.fill();ctx.restore();}
-  ctx.save();ctx.translate(a.x,a.y+top);ctx.scale(1+(1-f)*.65,1+(1-f)*.65);
+  ctx.save();ctx.translate(a.x,a.y+top);
   if(f<1)ctx.globalAlpha=.5+.5*f;
   ore(a,0,0,a.r,gestures.g?.ids.includes(a.id)||gestures.selected===a.id);ctx.restore();
  }
