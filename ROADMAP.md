@@ -92,3 +92,5 @@ Phase 0.2: select an engine-independent stack and first target adapter. Do not s
 ### Interaction playtest follow-up
 
 - [ ] 1.6a Verify reduced ore density in both modes and stronger momentum-preserving compact fling clusters on touch; player feedback favored fling satisfaction. Core regression tests cover single-launch triple merges, unit conservation, routing restrictions and density. Compare the revised prototype before selecting a final interaction mode.
+
+- [ ] 1.6b Playtest reversed aiming with shared strength preview, explicit tap routing and destructive incompatible active collisions; confirm passive contacts are safe and random fling spam no longer dominates. Tune shot threshold, power and ore density from feedback.
