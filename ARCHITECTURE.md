@@ -38,6 +38,12 @@ Fling-mode experiment: keep authoritative motion, contact detection and collisio
 
 Represent material families, tiers, prices, recipes, fuel values, capacities, ship parameters and machine costs as validated, engine-neutral configuration. Start with simple formats and versioned save DTOs separate from live objects. Never serialize scene graphs as authoritative game state. Keep stable IDs, config version, run seed and simulation state as needed for reproducibility. Put save/load I/O behind a port. Use explicit ownership/location transitions: each material exists in one place, merge consumes exactly three and creates one, terminal transition automatically sells remaining commercial cargo and credits the result exactly once, without a UI command. Event damage and repair consumption are authoritative core state changes.
 
+### Future extensibility: item catalog and expedition sources
+
+When salvage content is introduced, generalize material definitions into an engine-neutral item catalog (stable definition ID, category/family, refinement or restoration stage, compatible merge output, value, logical footprint, permitted destinations, scrap recipe and optional equipment capability). Do not assume every item is an ore, has four tiers, can be merged, or shares a universal price table. A semi-merge retains its underlying units regardless of item category; presentation chooses artwork from definition and merge state. Use existing transformation and ownership rules for both minerals and salvage. Extend only as concrete content requires.
+
+Use replaceable intake/source policies and seeded loot tables for asteroid mining versus wreck salvage. Reuse the same simulation and gesture controllers; adding an item or source should primarily add definitions and artwork rather than new UI-specific game logic. Future persistent equipment recovery must distinguish commercial sale from retained equipment with exclusive ownership and exactly-once settlement. Installation occurs between runs; no direct combat system is implied by recovered defense modules.
+
 ## 5. Code practices and patterns
 
 Follow SOLID, separation of concerns, encapsulation, dependency inversion, composition over inheritance, DRY where behavior is genuinely shared, KISS and YAGNI. Prefer small cohesive modules, meaningful names, explicit contracts, immutable value types where suitable, and pure functions for calculations. Avoid global mutable state, service locators and hidden dependencies. Use constructor injection or explicit dependency passing; a DI container is optional.
