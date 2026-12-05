@@ -101,3 +101,5 @@ Every join/refinement loses movement energy: use mass-weighted incoming velocity
 ### P1 retest and unresolved physical feel
 
 User accepts fling feel provisionally, notes an unresolved subjective lack of satisfaction and suggests missing rotation or later 2.5D may contribute. Do not infer the cause or change tuning blindly. P2 addresses visually distinct Fe/C and feedback; compare cosmetic rotation/depth cues separately from true planar rotation (which affects geometry and must be modeled in core). Keep the shared logical geometry truthful and maintain existing gesture behavior. See PHYSICS_EXPERIMENTS.md and ARCHITECTURE.md.
+
+P2 implementation candidate: steel-blue chunky iron, orange rounded copper and charcoal angular carbon, each rendered from shared core outlines. Amber enclosing contour and subtle cosmetic jiggle identify partials; mint outline identifies selection; small check/cross symbols indicate current contact compatibility during aim. Reusable Canvas presentation event effects and reduced-motion behavior are isolated in prototype/presentation.mjs. No partial timer or physical rotation added.
