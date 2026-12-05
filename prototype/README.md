@@ -6,4 +6,8 @@ Select Line or Fling before pressing Start/restart; both use seed 42. Line: drag
 
 Core is plain ECMAScript with explicit simulation steps and seeded RNG, independent of Canvas/DOM. Browser adapter uses Canvas and pointer events; alternate host can import core.mjs. This is a throwaway visual/interaction experiment, not final technology selection. Collision and balance tuning, gesture polish, second presentation adapter, automated browser tests and full architecture gates remain open. No dedicated engine physics, no production assets. Cargo size 8 for prototype.
 
-Run `node prototype/build.mjs` to generate `dist/space-match.html`, a self-contained HTML file. The Prototype checks workflow also uploads this file as an Actions artifact when successful. Browser/phone interaction has not yet been manually verified.
+Run `node prototype/build.mjs` to generate `dist/space-match.html`, a self-contained HTML file. The Prototype checks and Pages workflow also uploads this file as an Actions artifact when successful. Browser/phone interaction has not yet been manually verified.
+
+## Hosted playtest
+
+After GitHub Pages is enabled, the public prototype is served at https://wgabel.github.io/space-match-game/. In repository Settings → Pages → Build and deployment, select GitHub Actions as the publishing source. The workflow tests and packages changes on pull requests, then publishes only successful main-branch builds; documentation-only changes do not trigger deployment. Manual runs from main are also supported. No generated site files are committed. If Pages was enabled after the first main build, run the workflow manually from main.
