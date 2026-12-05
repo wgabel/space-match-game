@@ -1,5 +1,5 @@
 // Portable deterministic simulation. No browser or engine imports.
-export const CFG={"width":360,"height":392,"intakeHeight":56,"dropAnimation":0.35,"chuteWidth":64,"quotaFamily":"Fe","quotaTier":1,"quotaCount":3,"quotaWrongLimit":3,"quotaWrongFine":3,"quotaMissingFine":5,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
+export const CFG={"width":360,"height":392,"intakeHeight":56,"dropAnimation":0.35,"chuteWidth":64,"quotaFamily":"Fe","quotaTier":1,"quotaCount":3,"quotaWrongLimit":3,"quotaWrongFine":3,"quotaMissingFine":5,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"materialMass":{"Fe":1.3,"Cu":1,"C":0.7,"Fuel":1},"tierMassScale":[1,1.2,1.4,1.6],"mergeRetention":0.8,"restitution":0.3,"scatterRetention":0.7,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
 // Profiles tune the same simulation; they are not separate game implementations.
 const LEVELS=Object.freeze({
  1:Object.freeze({name:"Training",initialCount:3,maxFieldItems:8,spawnEvery:5,attackMin:80,attackMax:110,energyDrain:.35}),
@@ -71,7 +71,7 @@ class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));retu
 class FlingPolicy {canJoin(a,b,maxTier){return a.family===b.family&&a.family!=="Fuel"&&a.tier===b.tier&&a.tier<maxTier;}}
 
 class Session {
- constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};this.level=Number(level);this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
+ constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};this.level=Number(level);this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
  subscribe(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  emit(type,data={}){for(const fn of this.listeners)fn({type,...data});}
  attackDelay(){return this.cfg.attackMin+this.hazardRng.next()*(this.cfg.attackMax-this.cfg.attackMin);}
@@ -102,16 +102,21 @@ class Session {
  }
  merge(ids){if(this.status!=="running"||this.mode!=="line"||ids.length!==3)return this.result(false,"Unavailable");const a=ids.map(id=>this.get(id));if(a.some(p=>!p)||!this.matching(a)||!this.policy.canMerge(a,this.items))return this.result(false,"Blocked or incompatible merge");const last=a[2];this.items=this.items.filter(p=>!ids.includes(p.id));this.refine(ids,last,last.family,last.tier);return this.result(true);}
  // A partial merge is one physical body representing two unrefined units.
- // Preserve the velocity of the faster body rather than averaging it with a stationary target.
+ // Merge impacts dissipate momentum; drift is independent of shot velocity.
  join(p,q){
   const carrier=p.shotActive!==q.shotActive?(p.shotActive?p:q):Math.hypot(p.vx,p.vy)>=Math.hypot(q.vx,q.vy)?p:q;
   const other=carrier===p?q:p;
-  const velocity={vx:carrier.vx,vy:carrier.vy,shotActive:carrier.shotActive};
+  const mp=this.bodyMass(p),mq=this.bodyMass(q),sum=mp+mq;
+  const vx=(p.vx*mp+q.vx*mq)/sum*this.cfg.mergeRetention;
+  const vy=(p.vy*mp+q.vy*mq)/sum*this.cfg.mergeRetention;
+  const velocity={vx,vy,shotActive:Math.hypot(vx,vy)>=this.cfg.shotMinSpeed};
   const position={x:(p.x+q.x)/2,y:(p.y+q.y)/2};
   const total=p.units+q.units;
   if(total===2){
    this.items=this.items.filter(a=>a.id!==other.id);
    Object.assign(carrier,position,velocity,{units:2,r:this.cfg.radius*1.22});
+   carrier.x=Math.max(carrier.r,Math.min(this.cfg.width-carrier.r,carrier.x));
+   carrier.y=Math.max(carrier.r,Math.min(this.cfg.height-carrier.r,carrier.y));
    this.emit("joined",{ids:[p.id,q.id],item:{...carrier}});return;
   }
   this.items=this.items.filter(a=>a.id!==p.id&&a.id!==q.id);
@@ -178,21 +183,71 @@ class Session {
    }
   }
  }
+ // Legacy prototype uses family/tier masses and represented quantities.
+ // Production item-instance identity and effect bindings are not part of this experiment.
+ bodyMass(p){
+  if(this.mode!=="fling")return 1;
+  return (this.cfg.materialMass[p.family]??1)*(this.cfg.tierMassScale[p.tier-1]??1)*p.units;
+ }
+ bounce(p,q,hit){
+  const {nx,ny,over}=hit,ip=1/this.bodyMass(p),iq=1/this.bodyMass(q),sum=ip+iq;
+  p.x-=nx*over*ip/sum;p.y-=ny*over*ip/sum;
+  q.x+=nx*over*iq/sum;q.y+=ny*over*iq/sum;
+  const rel=(p.vx-q.vx)*nx+(p.vy-q.vy)*ny;
+  if(rel>0){
+   const impulse=(1+this.cfg.restitution)*rel/sum;
+   p.vx-=impulse*ip*nx;p.vy-=impulse*ip*ny;
+   q.vx+=impulse*iq*nx;q.vy+=impulse*iq*ny;
+  }
+ }
+ // Plan all constituent placements before changing ownership. A full board
+ // may block breakup; never discard represented units to make room.
+ scatter(p,q,hit){
+  const before=[{...p},{...q}],x=(p.x+q.x)/2,y=(p.y+q.y)/2;
+  const total=p.units+q.units,others=this.items.filter(a=>a!==p&&a!==q);
+  const members=before.flatMap(source=>Array.from({length:source.units},(_,i)=>({source,first:i===0})));
+  const r=this.cfg.radius,angle=Math.atan2(hit.ny,hit.nx);
+  const placements=[];
+  for(const [i,member] of members.entries()){
+   const preferred=angle+Math.PI+2*Math.PI*i/total;
+   let placed;
+   for(let ring=0;ring<4&&!placed;ring++)for(let step=0;step<16&&!placed;step++){
+    const a=preferred+(step===0?0:Math.ceil(step/2)*(step%2?1:-1)*Math.PI/8);
+    const distance=r*(1.15+ring*1.3);
+    const candidate={...member.source,units:1,r,x:x+Math.cos(a)*distance,y:y+Math.sin(a)*distance};
+    if(candidate.x<r||candidate.x>this.cfg.width-r||candidate.y<r||candidate.y>=this.cfg.height-r)continue;
+    if(others.some(o=>rockContact(candidate,o))||placements.some(o=>rockContact(candidate,o.body)))continue;
+    placed={...member,body:candidate,angle:a};
+   }
+   if(!placed)return false;
+   placements.push(placed);
+  }
+  // Redistribute a bounded fraction of the incoming kinetic energy as
+  // outward motion. No secondary contact has active merge eligibility.
+  const energy=before.reduce((n,a)=>n+.5*this.bodyMass(a)*(a.vx*a.vx+a.vy*a.vy),0);
+  const mass=placements.reduce((n,a)=>n+this.bodyMass(a.body),0);
+  const speed=Math.min(this.cfg.flingMaxSpeed,Math.sqrt(2*energy/mass)*this.cfg.scatterRetention);
+  const bodies=placements.map(({source,first,body,angle})=>({...body,id:first?source.id:this.nextId++,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,shotActive:false}));
+  this.items=[...others,...bodies];
+  this.stats.scattered+=total;
+  return true;
+ }
+ failedContact(p,q,hit){
+  const x=(p.x+q.x)/2,y=(p.y+q.y)/2;
+  const scattered=(p.units>1||q.units>1)&&this.scatter(p,q,hit);
+  if(!scattered){this.bounce(p,q,hit);p.shotActive=q.shotActive=false;}
+  this.stats.failedContacts++;
+  this.emit("failedContact",{x,y,scattered,units:p.units+q.units});
+ }
  contacts(){
   const a=this.items;
   for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){
    const p=a[i],q=a[j],hit=rockContact(p,q);if(!hit)continue;
    if(this.mode==="fling"&&(p.shotActive||q.shotActive)){
     if(this.policy.canJoin(p,q,this.cfg.prices.length)){this.join(p,q);return;}
-    // An incompatible impact destroys both bodies, including partial clusters.
-    this.items=this.items.filter(a=>a.id!==p.id&&a.id!==q.id);
-    this.stats.destroyed+=p.units+q.units;
-    this.emit("destroyed",{items:[{...p},{...q}],x:(p.x+q.x)/2,y:(p.y+q.y)/2});return;
+    this.failedContact(p,q,hit);return;
    }
-   const {nx,ny,over}=hit;
-   p.x-=nx*over/2;p.y-=ny*over/2;q.x+=nx*over/2;q.y+=ny*over/2;
-   const rel=(p.vx-q.vx)*nx+(p.vy-q.vy)*ny;
-   if(rel>0){p.vx-=rel*nx*.65;p.vy-=rel*ny*.65;q.vx+=rel*nx*.65;q.vy+=rel*ny*.65;}
+   this.bounce(p,q,hit);
   }
  }
  move(dt){
