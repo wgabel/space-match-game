@@ -72,11 +72,21 @@ class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));retu
 class FlingPolicy {canJoin(a,b,maxTier){return a.family===b.family&&a.family!=="Fuel"&&a.tier===b.tier&&a.tier<maxTier;}}
 
 class Session {
- constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
+ constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
  subscribe(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  emit(type,data={}){for(const fn of this.listeners)fn({type,...data});}
  attackDelay(){return this.cfg.attackMin+this.hazardRng.next()*(this.cfg.attackMax-this.cfg.attackMin);}
- spawn(x,y,family){const r=this.cfg.radius;const item={id:this.nextId++,family:family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)],tier:1,x:x??r+this.rng.next()*(this.cfg.width-2*r),y:y??this.cfg.intakeHeight/2,vx:0,vy:0,r,units:1,shotActive:false};this.items.push(item);return item;}
+ // Instance identity is independent of the physical body ID used by commands.
+ #newMember(definitionId){return Object.freeze({id:this.nextMemberId++,definitionId});}
+ spawn(x,y,family,tier=1,units=1){
+  family=family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)];
+  const definition=this.catalog.form(family,tier);
+  if(units!==1&&units!==2)throw Error("Invalid body member count");
+  const radius=this.cfg.radius,r=units===2?radius*1.22:radius;
+  const members=Object.freeze(Array.from({length:units},()=>this.#newMember(definition.id)));
+  const item={id:this.nextId++,family,tier,x:x??radius+this.rng.next()*(this.cfg.width-2*radius),y:y??this.cfg.intakeHeight/2,vx:0,vy:0,r,units,members,shotActive:false};
+  this.items.push(item);return item;
+ }
  // Drop from above the 2D plane onto an unoccupied position inside the visible intake.
  dropOre(){
   if(this.items.length>=this.cfg.maxFieldItems)return false;
@@ -91,15 +101,15 @@ class Session {
   return false;
  }
  get(id){return this.items.find(p=>p.id===id);}
- definitionFor(p){return this.catalog.form(p.family,p.tier);}
+ definitionFor(p){return this.catalog.definition(p.members[0].definitionId);}
  snapshot(){return {mode:this.mode,level:this.level,levelName:LEVELS[this.level].name,intake:{height:this.cfg.intakeHeight,animation:this.cfg.dropAnimation,interval:this.cfg.spawnEvery,capacity:this.cfg.maxFieldItems,remaining:Math.max(0,this.nextSpawn-this.time)},items:this.items.map(p=>({...p,stability:p.expiresAtTick===undefined?null:Math.max(0,(p.expiresAtTick-this.tickIndex)/(p.expiresAtTick-p.createdAtTick))})),cargo:this.cargo.map(p=>p&&({...p})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,tickIndex:this.tickIndex,partialLifetime:this.mode==="fling"?this.cfg.partialLifetime:0,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.definitionFor(p).value:0),0),stats:{...this.stats}};}
  result(ok,reason=""){if(!ok)this.emit("rejected",{reason});return {ok,reason};}
  matching(items){return items.length===3&&new Set(items.map(p=>p.id)).size===3&&items.every(p=>p.family===items[0].family&&p.tier===items[0].tier&&p.tier<this.cfg.prices.length&&p.family!=="Fuel");}
  preview(ids){if(this.mode!=="line")return false;const a=ids.map(id=>this.get(id));if(!a.length||a.some(p=>!p)||new Set(ids).size!==ids.length||a.some(p=>p.family!==a[0].family||p.tier!==a[0].tier)||a[0].tier===this.cfg.prices.length||a[0].family==="Fuel")return false;return this.policy.canMerge(a,this.items);}
  // Both interaction modes use this transformation after their eligibility checks.
  refine(ids,position,family,tier,velocity={vx:0,vy:0}){
-  const out=this.spawn(position.x,position.y,family);
-  Object.assign(out,{tier:tier+1,vx:velocity.vx,vy:velocity.vy,shotActive:!!velocity.shotActive});
+  const out=this.spawn(position.x,position.y,family,tier+1);
+  Object.assign(out,{vx:velocity.vx,vy:velocity.vy,shotActive:!!velocity.shotActive});
   this.stats.merges++;this.emit("merged",{ids,item:{...out}});return out;
  }
  merge(ids){if(this.status!=="running"||this.mode!=="line"||ids.length!==3)return this.result(false,"Unavailable");const a=ids.map(id=>this.get(id));if(a.some(p=>!p)||!this.matching(a)||!this.policy.canMerge(a,this.items))return this.result(false,"Blocked or incompatible merge");const last=a[2];this.items=this.items.filter(p=>!ids.includes(p.id));this.refine(ids,last,last.family,last.tier);return this.result(true);}
@@ -109,7 +119,8 @@ class Session {
   const carrier=p.shotActive!==q.shotActive?(p.shotActive?p:q):Math.hypot(p.vx,p.vy)>=Math.hypot(q.vx,q.vy)?p:q;
   const other=carrier===p?q:p;
   const mp=this.bodyMass(p),mq=this.bodyMass(q),sum=mp+mq;
-  const total=p.units+q.units,partial=total===2;
+  const members=[...p.members,...q.members].sort((a,b)=>a.id-b.id);
+  const total=members.length,partial=total===2;
   const retention=partial?this.cfg.mergeRetention:this.cfg.completedMergeRetention;
   let vx=(p.vx*mp+q.vx*mq)/sum*retention;
   let vy=(p.vy*mp+q.vy*mq)/sum*retention;
@@ -121,7 +132,7 @@ class Session {
   const position={x:(p.x+q.x)/2,y:(p.y+q.y)/2};
   if(total===2){
    this.items=this.items.filter(a=>a.id!==other.id);
-   Object.assign(carrier,position,velocity,{units:2,r:this.cfg.radius*1.22});
+   Object.assign(carrier,position,velocity,{units:2,members:Object.freeze(members),r:this.cfg.radius*1.22});
    carrier.x=Math.max(carrier.r,Math.min(this.cfg.width-carrier.r,carrier.x));
    carrier.y=Math.max(carrier.r,Math.min(this.cfg.height-carrier.r,carrier.y));
    if(this.cfg.partialLifetime>0){
@@ -133,7 +144,7 @@ class Session {
   this.items=this.items.filter(a=>a.id!==p.id&&a.id!==q.id);
   if(total===4){
    // Pair + pair consumes three units, retaining the fourth as a single.
-   Object.assign(other,{units:1,r:this.cfg.radius,shotActive:false,vx:0,vy:0});this.clearStability(other);this.items.push(other);
+   Object.assign(other,{units:1,members:Object.freeze([members[3]]),r:this.cfg.radius,shotActive:false,vx:0,vy:0});this.clearStability(other);this.items.push(other);
    // Separate the remainder from the newly refined body before the next contact.
    const separation=2*this.cfg.radius+2;
    const angle=Math.atan2(other.y-carrier.y,other.x-carrier.x);
@@ -164,7 +175,7 @@ class Session {
  route(id,target,index){const loc=this.locate(id);if(this.status!=="running"||!loc)return this.result(false,"Item unavailable");const p=loc.p;if(p.units>1)return this.result(false,"Complete the 2/3 merge first");const def=this.definitionFor(p);const dest=target==="cargo"?this.cargo:target==="reserve"?this.reserve:null;let slot=index;if(dest){if(slot===undefined)slot=dest.findIndex(x=>!x);if(!Number.isInteger(slot)||slot<0||slot>=dest.length)return this.result(false,"Storage full");if(loc.source===dest&&loc.index===slot)return this.result(false,"Already stored");if(dest[slot]){if(target!=="cargo")return this.result(false,"Slot occupied");const old=dest[slot];this.remove(loc);this.returnToField(old);dest[slot]=p;}else{this.remove(loc);dest[slot]=p;}}
  else if(target==="reactor"&&def.routes.includes("reactor")){this.remove(loc);this.energy=Math.min(this.cfg.energyMax,this.energy+def.fuelEnergy);}
  else if(target==="repair"&&def.routes.includes("repair")&&this.breach>0){this.remove(loc);this.breach=Math.max(0,this.breach-def.repairBreach);this.hull=Math.min(100,this.hull+def.repairHull);this.stats.repairs++;}
- else if(target==="processor"&&def.routes.includes("processor")){if(!this.processor){this.remove(loc);this.processor={family:p.family};}else if(this.processor.family!==p.family){this.remove(loc);this.processor=null;const out=this.spawn(this.cfg.width/2,this.cfg.height-35,"Fuel");out.tier=1;}else return this.result(false,"Needs the other ingredient");}
+ else if(target==="processor"&&def.routes.includes("processor")){if(!this.processor){this.remove(loc);this.processor={family:p.family,members:p.members};}else if(this.processor.family!==p.family){this.remove(loc);this.processor=null;this.spawn(this.cfg.width/2,this.cfg.height-35,"Fuel");}else return this.result(false,"Needs the other ingredient");}
  else if(target==="field"&&!loc.field){this.remove(loc);this.returnToField(p);}
  else return this.result(false,"Incompatible destination");
  this.emit("routed",{item:{...p},target,index:slot});return this.result(true);}
@@ -214,11 +225,10 @@ class Session {
    }
   }
  }
- // Transitional body representation: catalog-backed mass, legacy represented quantities.
- // Original instance identity is migrated separately in P5b2.
+ // Legacy same-family compounds retain individual catalog-bound instances.
  bodyMass(p){
   if(this.mode!=="fling")return 1;
-  return this.definitionFor(p).mass*p.units;
+  return p.members.reduce((mass,member)=>mass+this.catalog.definition(member.definitionId).mass,0);
  }
  bounce(p,q,hit){
   const {nx,ny,over}=hit,ip=1/this.bodyMass(p),iq=1/this.bodyMass(q),sum=ip+iq;
@@ -242,7 +252,7 @@ class Session {
  releaseMembers(sources,x,y,angle,{expiry=false}={}){
   const before=sources.map(p=>({...p}));
   const total=before.reduce((n,p)=>n+p.units,0),others=this.items.filter(a=>!sources.includes(a));
-  const members=before.flatMap(source=>Array.from({length:source.units},(_,i)=>({source,first:i===0})));
+  const members=before.flatMap(source=>source.members.map((instance,i)=>({source,instance,first:i===0})));
   const r=this.cfg.radius;
   const placements=[];
   for(const [i,member] of members.entries()){
@@ -251,7 +261,7 @@ class Session {
    for(let ring=0;ring<4&&!placed;ring++)for(let step=0;step<16&&!placed;step++){
     const a=preferred+(step===0?0:Math.ceil(step/2)*(step%2?1:-1)*Math.PI/8);
     const distance=r*(1.15+ring*1.3);
-    const candidate={...member.source,units:1,r,x:x+Math.cos(a)*distance,y:y+Math.sin(a)*distance};
+    const candidate={...member.source,units:1,members:Object.freeze([member.instance]),r,x:x+Math.cos(a)*distance,y:y+Math.sin(a)*distance};
     if(candidate.x<r||candidate.x>this.cfg.width-r||candidate.y<r||candidate.y>=this.cfg.height-r)continue;
     if(others.some(o=>rockContact(candidate,o))||placements.some(o=>rockContact(candidate,o.body)))continue;
     placed={...member,body:candidate,angle:a};
