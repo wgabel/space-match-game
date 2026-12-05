@@ -71,3 +71,7 @@ Open for user review: category/tag vocabulary, whether partial clusters may ever
 See [EFFECT_SYSTEM.md](EFFECT_SYSTEM.md). All item definitions may reference typed effects or abilities and explicit activation/lifetime bindings, not only equipment. E.g. an installed engine contributes a continuous ship travel-speed modifier; iron consumed in a repair contributes an instant resource restoration. Gameplay systems query registered attributes or use explicit rule hooks, not item-specific code. An unknown attribute/effect is rejected at catalog validation until its consumer or handler exists. No automatic effect from mere ownership. This architectural direction supplements A02; detailed stacking/activation rules remain A12 work.
 
 Attribute/effect bindings must resolve to strongly typed registered contracts at catalog load, using stable opaque serialized references rather than attribute name strings. See [EFFECT_SYSTEM.md](EFFECT_SYSTEM.md) section 3a. Item definitions remain data-driven and do not hold concrete consuming system references.
+
+## 7. Recipe integration (A04 draft)
+
+See [RECIPE_SYSTEM.md](RECIPE_SYSTEM.md) for counted exact definition references, designated target roles, atomic transformation, mixed partial bodies and one-surplus compound completion, with ambiguity blocked rather than silently resolved. This uses the existing instance/body distinction and preserves item ownership. A04 rules are proposed, pending review; do not treat them as implemented.
