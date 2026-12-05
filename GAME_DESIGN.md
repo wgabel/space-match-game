@@ -10,7 +10,7 @@ A 2D real-time Merge-3 game combining industrial resource management, survival, 
 
 Four competing priorities define the game: survival (fuel and machine supplies), profit (valuable sale minerals), growth (investment in equipment), and cargo efficiency (value per limited slot). The same materials can serve multiple priorities. Merging everything into the highest possible tier should not always be the best decision.
 
-The core loop is mine → merge → process → fuel machinery → respond to random events → optimize cargo → run ends → automatically sell remaining commercial cargo → repeat. Only these refinery operations and event responses are playable activities during a run. Equipment purchases and other progression, if introduced, occur strictly between runs.
+The core loop is mine → merge → process → fuel machinery → respond to random events → optimize cargo → run ends → automatically sell remaining commercial cargo → repeat. Only refinery operations, equipment-granted refinery skills and event responses are playable activities during a run. Equipment purchases and other progression, if introduced, occur strictly between runs.
 
 ## 2. Expedition and screen
 
@@ -57,7 +57,7 @@ Cargo upgrades and ships are primarily purchased between expeditions, so capacit
 
 ## 6. Run structure and economy
 
-During a run the player only mines (automatic off-screen intake), merges, processes, fuels machinery, handles random events and optimizes cargo. Repairing damage is a resource-processing/routing action, not a separate minigame. No ship piloting, combat controls, manual sales, shopping, upgrade menus or station activities interrupt the run.
+During a run the player only mines (automatic off-screen intake), merges, processes, fuels machinery, handles random events, uses equipped refinery skills and optimizes cargo. Repairing damage is a resource-processing/routing action, not a separate minigame. No ship piloting, combat controls, manual sales, shopping, upgrade menus or station activities interrupt the run.
 
 When essential resources are exhausted and recovery is impossible, or another defined terminal condition occurs, stop the simulation and automatically sell every remaining item in commercial cargo at its configured sale price. Credit the earnings exactly once, then show a results screen with the end reason, cargo sold and credits earned. Operational reserves and uncollected materials are not commercial cargo. No manual sale or claim button is necessary. A failure is not grounds for forfeiting the remaining cargo by default. Voluntary early termination and additional end conditions remain open design questions, not required gameplay mechanics. Finite fields or declining yield may be evaluated later if runs become indefinite.
 
@@ -124,3 +124,7 @@ Raw and refined minerals use irregular faceted rock silhouettes, not squares. Sh
 ## Expedition item roster (design draft)
 
 See [ITEM_CATALOG.md](ITEM_CATALOG.md) for proposed sector family counts, common intake pools, premium item candidates and rarity rules. This draft is for discussion and does not change current prototype behavior. Sector variety and difficulty pacing are independent.
+
+## Equipment-driven abilities and navigation
+
+See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md) for active/passive abilities, persistent recovered equipment, pre-run loadouts, the in-run skill bar, station purchases and a connected sector map. Equipped abilities modify existing refinery systems, not introduce direct combat or piloting. Equipment recovery is distinct from automatic commercial sales. Map travel, station commerce and loadout changes occur strictly between expeditions. Specific slot budgets, effect parameters and route costs are provisional.
