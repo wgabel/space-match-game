@@ -10,7 +10,7 @@ Switching UI or game engine must not require rewriting rules, entities, economy,
 
 ## 2. Dependency direction
 
-- Domain: material identities, recipes, inventory/location rules, reactor and machine rules, economy, run state, invariants. No dependencies on engine/UI/application/infrastructure.
+- Domain: material identities, recipes, inventory/location rules, reactor and machine rules, random-event effects, hull damage and repairs, economy, run state, invariants. No dependencies on engine/UI/application/infrastructure.
 - Application / simulation: commands, game session orchestration, deterministic ticking, lifecycle and query/snapshot contracts. Depends on domain; no engine dependency.
 - Ports: narrow interfaces at boundaries for persistence, platform services, presentation and any external infrastructure; define contracts at the layer that needs them.
 - Infrastructure: persistence and configuration loading, platform integration; implements ports.
@@ -24,13 +24,13 @@ No engine-specific types, scene references, engine clocks, physics callbacks, UI
 
 Use an explicit simulation clock and fixed logical tick or deterministic step API. Rendering frame rate, input polling and visual interpolation must not change rules. Supply a seeded random source for mining and events; define event ordering and rounding where needed. Process commands at a documented tick boundary. A run started with identical config, seed and command sequence must reproduce the same logical outcome.
 
-Example commands: StartExpedition, SelectMaterial, MergeMaterials, RouteMaterial, RetrieveCargo, ToggleMachine, Extract, Restart. Commands validate authoritative state, return a documented result and do not let the UI mutate state. Selection can be presentation-local unless it affects authoritative rules; the merge command always validates IDs, matching family/tier, availability and required power.
+Example commands: StartExpedition, SelectMaterial, MergeMaterials, RouteMaterial, RetrieveCargo, ToggleMachine, RouteRepairMaterial, Restart. Any optional voluntary end command is subject to game design. Commands validate authoritative state, return a documented result and do not let the UI mutate state. Selection can be presentation-local unless it affects authoritative rules; the merge command always validates IDs, matching family/tier, availability and required power.
 
-Expose read-only snapshots and stable IDs for presentation and queries, and domain/application events (e.g. MaterialMerged, ReactorLow, CargoChanged, RunEnded) for feedback. Events are outputs, not UI callbacks that control gameplay. A visual animation may be skipped or replaced without affecting outcomes.
+Expose read-only snapshots and stable IDs for presentation and queries, and domain/application events (e.g. MaterialMerged, ReactorLow, CargoChanged, HazardStarted, HullDamaged, RepairCompleted, RunEnded, CargoSold) for feedback. Events are outputs, not UI callbacks that control gameplay. A visual animation may be skipped or replaced without affecting outcomes.
 
 ## 4. Data and persistence
 
-Represent material families, tiers, prices, recipes, fuel values, capacities, ship parameters and machine costs as validated, engine-neutral configuration. Start with simple formats and versioned save DTOs separate from live objects. Never serialize scene graphs as authoritative game state. Keep stable IDs, config version, run seed and simulation state as needed for reproducibility. Put save/load I/O behind a port. Use explicit ownership/location transitions: each material exists in one place, merge consumes exactly three and creates one, settlement pays at most once.
+Represent material families, tiers, prices, recipes, fuel values, capacities, ship parameters and machine costs as validated, engine-neutral configuration. Start with simple formats and versioned save DTOs separate from live objects. Never serialize scene graphs as authoritative game state. Keep stable IDs, config version, run seed and simulation state as needed for reproducibility. Put save/load I/O behind a port. Use explicit ownership/location transitions: each material exists in one place, merge consumes exactly three and creates one, terminal transition automatically sells remaining commercial cargo and credits the result exactly once, without a UI command. Event damage and repair consumption are authoritative core state changes.
 
 ## 5. Code practices and patterns
 
@@ -38,8 +38,8 @@ Follow SOLID, separation of concerns, encapsulation, dependency inversion, compo
 
 Use established patterns when they solve a real problem:
 - Factory: create sessions, materials and machines with validated definitions and dependencies; centralize creation rules, not every trivial allocation.
-- Strategy: interchangeable spawn, pricing, fuel, extraction or machine policies when multiple implementations are needed.
-- State machine: expedition lifecycle (ready, running, recovery, extracted/failed, settled), enforce legal transitions.
+- Strategy: interchangeable spawn, pricing, fuel, hazard scheduling or machine policies when multiple implementations are needed.
+- State machine: expedition lifecycle (ready, running, recovery, ended, automatically settled), enforce legal transitions.
 - Adapter / ports: replace UI, engine, audio, input and persistence without domain changes.
 - Command: validated player actions; deterministic replay and headless control.
 - Observer / domain events: decouple feedback and metrics from core rules; avoid unbounded global event buses.
@@ -50,7 +50,7 @@ Do not add abstract factories, inheritance hierarchies, generic managers, interf
 
 ## 6. Verification and portability gate
 
-- Unit tests cover merges, resource ownership, capacity, reactor/fuel, expiry, run lifecycle and settlement.
+- Unit tests cover merges, resource ownership, capacity, reactor/fuel, expiry, seeded hazard scheduling, hull damage/repair, run lifecycle and automatic settlement.
 - Deterministic integration test runs a full expedition using a fixed seed and scripted commands without an engine.
 - Test invalid commands and reproducibility. UI tests cover adapters and interaction, not duplicated domain rules.
 - A minimal headless host and first graphical adapter must share the same simulation package. Demonstrate a second simple presentation (e.g. console/text or debug renderer) before investing in elaborate graphics.
