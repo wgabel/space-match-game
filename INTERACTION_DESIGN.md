@@ -73,3 +73,7 @@ Training is the default, with three starting items, one delivery every five seco
 ### Irregular mineral outlines
 
 Render minerals as faceted rock pieces, with different silhouettes per family. Semi-merged items show two overlapping outlined rocks; they still move as one body. Use polygon edge contacts rather than invisible circles for fling and passive collisions. Line blockers use polygon edges; exact touch hits take priority over forgiving padded hits. Keep orientation fixed during this experiment so shot planning stays predictable. The drop effect uses a shadow/fade at the actual landing footprint rather than scaling the collision outline.
+
+## Future skill bar interaction
+
+See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md). A compact bar outside the field displays equipped active skills, duration/cooldown and charges. Tap a non-targeted skill to activate; tap a targeted skill then choose a valid field item or cancel. Targeting must not also fling, nudge, merge or route. Core validates activation and owns effect lifetimes; rejected/canceled targets do not consume cost or cooldown. Passive indicators are noninteractive. Test with one targeted and one untargeted skill before expanding.
