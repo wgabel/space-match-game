@@ -132,3 +132,7 @@ See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md) for active/pass
 ## Visual learning and intuitive interaction
 
 See [ORE_SYSTEM.md](ORE_SYSTEM.md) for user-confirmed A03 principles and proposed starter catalog. All systems should teach through consistent visual affordances, contextual ingredient/output previews and immediate feedback; avoid required extensive text or memorization. Different physical behavior uses shared rules and configurable parameters, not special material-specific damage resistance. Existing prototype remains playable until validated replacement.
+
+## Direct-contact recipe system (A04 draft)
+
+See [RECIPE_SYSTEM.md](RECIPE_SYSTEM.md) for proposed starter recipes, exact unordered inputs, branching semi-merges, ambiguous compound contact policy and target restoration. No dedicated crafting machine or separate crafting mode is required. Earlier illustrative fuel/engine recipes are not commitments. Legacy prototype behavior remains unchanged until replacement is validated.
