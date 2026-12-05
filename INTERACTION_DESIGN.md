@@ -65,3 +65,11 @@ Some salvage items cannot be flung but accept incoming compatible components. A 
 ## Fourth interaction experiment: quota chute
 
 The bottom is a solid floor with a narrow company delivery aperture. Items pile up outside the opening and may be moved, merged or routed normally. The opening is a physical destination rather than a UI drag target; shoot/nudge materials into it or allow them to drift through. Show the required family/tier, delivered count, violations and aperture edges. Correct deliveries are consumed and count toward quota, incorrect deliveries are consumed and incur a fine. Close the aperture after completion. Wall/floor contact cancels active shot eligibility when the body stops. Test both modes, particularly congested bottom rows and whether tap nudging is sufficient in line mode.
+
+## Fifth interaction experiment: difficulty and visible intake
+
+Training is the default, with three starting items, one delivery every five seconds and at most eight field items. Standard and Busy increase arrival pressure. The upper 56 logical units form a visible drop zone; new ore arrives at an available position in this zone with a short shadow/fade landing effect, representing movement from above the 2D plane. The ceiling is solid at the visible top of the field and the lower edge of the drop zone has no collision wall. Incoming items do not need an exception to the ceiling. Upward flings remain inside the field and lose shot eligibility on wall impact. Blocked arrival positions delay intake. Test pacing and ceiling feel in both control modes.
+
+### Irregular mineral outlines
+
+Render minerals as faceted rock pieces, with different silhouettes per family. Semi-merged items show two overlapping outlined rocks; they still move as one body. Use polygon edge contacts rather than invisible circles for fling and passive collisions. Line blockers use polygon edges; exact touch hits take priority over forgiving padded hits. Keep orientation fixed during this experiment so shot planning stays predictable. The drop effect uses a shadow/fade at the actual landing footprint rather than scaling the collision outline.

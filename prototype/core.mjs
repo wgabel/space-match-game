@@ -1,23 +1,96 @@
 // Portable deterministic simulation. No browser or engine imports.
-export const CFG={"width":360,"height":392,"chuteWidth":64,"quotaFamily":"Fe","quotaTier":1,"quotaCount":3,"quotaWrongLimit":3,"quotaWrongFine":3,"quotaMissingFine":5,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
+export const CFG={"width":360,"height":392,"intakeHeight":56,"dropAnimation":0.35,"chuteWidth":64,"quotaFamily":"Fe","quotaTier":1,"quotaCount":3,"quotaWrongLimit":3,"quotaWrongFine":3,"quotaMissingFine":5,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
+// Profiles tune the same simulation; they are not separate game implementations.
+const LEVELS=Object.freeze({
+ 1:Object.freeze({name:"Training",initialCount:3,maxFieldItems:8,spawnEvery:5,attackMin:80,attackMax:110,energyDrain:.35}),
+ 2:Object.freeze({name:"Standard",initialCount:6,maxFieldItems:14,spawnEvery:3,attackMin:45,attackMax:65,energyDrain:.55}),
+ 3:Object.freeze({name:"Busy",initialCount:9,maxFieldItems:22,spawnEvery:1.5,attackMin:25,attackMax:45,energyDrain:.8})
+});
 class Random {constructor(seed){this.state=seed>>>0;} next(){this.state=(Math.imul(this.state,1664525)+1013904223)>>>0;return this.state/4294967296;}}
 
 function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
 
 function segmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;const t=d?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/d)):0;return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);}
 
-class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));return items.slice(1).every((b,i)=>all.every(p=>ids.has(p.id)||segmentDistance(p,items[i],b)>p.r+2));}}
+// Convex, normalized mineral outlines. The adapter draws these same vertices.
+const ROCK_SHAPES={
+ Fe:[[-1,-.15],[-.65,-.8],[.12,-1],[.8,-.64],[1,.15],[.5,.87],[-.24,1],[-.9,.55]],
+ Cu:[[-1,-.2],[-.52,-.9],[.16,-1],[.9,-.6],[1,.18],[.48,1],[-.48,.88],[-.89,.48]],
+ C:[[-1,.05],[-.72,-.75],[-.08,-1],[.64,-.83],[1,-.18],[.78,.6],[.14,1],[-.65,.73]],
+ Fuel:[[-.65,-1],[.65,-1],[1,-.55],[1,.55],[.65,1],[-.65,1],[-1,.55],[-1,-.55]]
+};
+function rockPieces(item){
+ const shape=ROCK_SHAPES[item.family]??ROCK_SHAPES.Fe;
+ // A semi-merge is a compound of two overlapping convex pieces, not a circle.
+ return item.units===2?[-.25,.25].map(offset=>shape.map(([x,y])=>[x*.75+offset,y*.75+offset])):[shape];
+}
+function worldPieces(item){return rockPieces(item).map(poly=>poly.map(([x,y])=>({x:item.x+x*item.r,y:item.y+y*item.r})));}
+function polygonContains(poly,p){
+ let sign=0;
+ for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],cross=(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x);if(Math.abs(cross)<1e-8)continue;const s=Math.sign(cross);if(sign&&sign!==s)return false;sign=s;}
+ return true;
+}
+function rockHit(item,x,y,padding=0){const p={x,y};return worldPieces(item).some(poly=>polygonContains(poly,p)||poly.some((a,i)=>segmentDistance(p,a,poly[(i+1)%poly.length])<=padding));}
+function segmentsCross(a,b,c,d){
+ const cross=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+ return Math.max(Math.min(a.x,b.x),Math.min(c.x,d.x))<=Math.min(Math.max(a.x,b.x),Math.max(c.x,d.x))&&
+ Math.max(Math.min(a.y,b.y),Math.min(c.y,d.y))<=Math.min(Math.max(a.y,b.y),Math.max(c.y,d.y))&&
+ cross(a,b,c)*cross(a,b,d)<=0&&cross(c,d,a)*cross(c,d,b)<=0;
+}
+function rockBlocks(item,a,b){return worldPieces(item).some(poly=>polygonContains(poly,a)||polygonContains(poly,b)||poly.some((p,i)=>{
+ const q=poly[(i+1)%poly.length];return segmentsCross(a,b,p,q)||Math.min(segmentDistance(p,a,b),segmentDistance(q,a,b),segmentDistance(a,p,q),segmentDistance(b,p,q))<=2;
+}));}
+// Separating-axis theorem: only actual polygon overlap/contact counts.
+function polygonContact(a,b,dx,dy){
+ let result=null;
+ for(const poly of [a,b])for(let i=0;i<poly.length;i++){
+  const p=poly[i],q=poly[(i+1)%poly.length],ex=q.x-p.x,ey=q.y-p.y,len=Math.hypot(ex,ey);
+  if(!len)continue;
+  let nx=-ey/len,ny=ex/len;
+  const project=points=>{let lo=Infinity,hi=-Infinity;for(const v of points){const n=v.x*nx+v.y*ny;lo=Math.min(lo,n);hi=Math.max(hi,n);}return [lo,hi];};
+  const [alo,ahi]=project(a),[blo,bhi]=project(b);
+  if(ahi<blo-1e-8||bhi<alo-1e-8)return null;
+  const forward=ahi-blo,backward=bhi-alo;
+  if(backward<forward||(Math.abs(backward-forward)<1e-8&&dx*nx+dy*ny<0)){nx=-nx;ny=-ny;}
+  const over=Math.max(0,Math.min(forward,backward));
+  if(!result||over<result.over)result={nx,ny,over};
+ }
+ return result;
+}
+function rockContact(a,b){
+ if(Math.abs(a.x-b.x)>a.r+b.r||Math.abs(a.y-b.y)>a.r+b.r)return null;
+ let result=null;
+ for(const p of worldPieces(a))for(const q of worldPieces(b)){
+  const hit=polygonContact(p,q,b.x-a.x,b.y-a.y);
+  if(hit&&(!result||hit.over>result.over))result=hit;
+ }
+ return result;
+}
+class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));return items.slice(1).every((b,i)=>all.every(p=>ids.has(p.id)||!rockBlocks(p,items[i],b)));}}
 
-class FlingPolicy {canJoin(a,b,maxTier){return a.family===b.family&&a.family!=="Fuel"&&a.tier===b.tier&&a.tier<maxTier&&distance(a,b)<=a.r+b.r;}}
+class FlingPolicy {canJoin(a,b,maxTier){return a.family===b.family&&a.family!=="Fuel"&&a.tier===b.tier&&a.tier<maxTier;}}
 
 class Session {
- constructor({seed=42,mode="line",config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");this.cfg={...CFG,...config};this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.nextSpawn=0;this.nextAttack=this.attackDelay();this.nextId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
+ constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};this.level=Number(level);this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
  subscribe(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  emit(type,data={}){for(const fn of this.listeners)fn({type,...data});}
  attackDelay(){return this.cfg.attackMin+this.hazardRng.next()*(this.cfg.attackMax-this.cfg.attackMin);}
- spawn(x,y,family){const r=this.cfg.radius;const item={id:this.nextId++,family:family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)],tier:1,x:x??r+this.rng.next()*(this.cfg.width-2*r),y:y??-r,vx:0,vy:0,r,units:1,shotActive:false};this.items.push(item);return item;}
+ spawn(x,y,family){const r=this.cfg.radius;const item={id:this.nextId++,family:family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)],tier:1,x:x??r+this.rng.next()*(this.cfg.width-2*r),y:y??this.cfg.intakeHeight/2,vx:0,vy:0,r,units:1,shotActive:false};this.items.push(item);return item;}
+ // Drop from above the 2D plane onto an unoccupied position inside the visible intake.
+ dropOre(){
+  if(this.items.length>=this.cfg.maxFieldItems)return false;
+  const r=this.cfg.radius,y=this.cfg.intakeHeight/2;
+  const lanes=Math.floor(this.cfg.width/(2*r+8));
+  const offset=Math.floor(this.rng.next()*lanes);
+  for(let i=0;i<lanes;i++){
+   const x=( (offset+i)%lanes+.5)*this.cfg.width/lanes;
+   if(this.items.some(p=>Math.hypot(p.x-x,p.y-y)<p.r+r+4))continue;
+   const item=this.spawn(x,y);item.droppedAt=this.time;this.emit("dropped",{item:{...item}});return true;
+  }
+  return false;
+ }
  get(id){return this.items.find(p=>p.id===id);}
- snapshot(){return {mode:this.mode,items:this.items.map(p=>({...p})),cargo:this.cargo.map(p=>p&&({...p})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.cfg.prices[p.tier-1]:0),0),stats:{...this.stats}};}
+ snapshot(){return {mode:this.mode,level:this.level,levelName:LEVELS[this.level].name,intake:{height:this.cfg.intakeHeight,animation:this.cfg.dropAnimation,interval:this.cfg.spawnEvery,capacity:this.cfg.maxFieldItems,remaining:Math.max(0,this.nextSpawn-this.time)},items:this.items.map(p=>({...p})),cargo:this.cargo.map(p=>p&&({...p})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.cfg.prices[p.tier-1]:0),0),stats:{...this.stats}};}
  result(ok,reason=""){if(!ok)this.emit("rejected",{reason});return {ok,reason};}
  matching(items){return items.length===3&&new Set(items.map(p=>p.id)).size===3&&items.every(p=>p.family===items[0].family&&p.tier===items[0].tier&&p.tier<this.cfg.prices.length&&p.family!=="Fuel");}
  preview(ids){if(this.mode!=="line")return false;const a=ids.map(id=>this.get(id));if(!a.length||a.some(p=>!p)||new Set(ids).size!==ids.length||a.some(p=>p.family!==a[0].family||p.tier!==a[0].tier)||a[0].tier===this.cfg.prices.length||a[0].family==="Fuel")return false;return this.policy.canMerge(a,this.items);}
@@ -50,7 +123,7 @@ class Session {
    const angle=Math.atan2(other.y-carrier.y,other.x-carrier.x);
    const candidates=[angle,angle+Math.PI/2,angle-Math.PI/2,angle+Math.PI];
    position.x=carrier.x;position.y=carrier.y;
-   for(const a of candidates){const x=position.x+Math.cos(a)*separation,y=position.y+Math.sin(a)*separation;if(x>=other.r&&x<=this.cfg.width-other.r&&y>=-other.r&&y<=this.cfg.height+other.r){other.x=x;other.y=y;break;}}
+   for(const a of candidates){const x=position.x+Math.cos(a)*separation,y=position.y+Math.sin(a)*separation;if(x>=other.r&&x<=this.cfg.width-other.r&&y>=other.r&&y<=this.cfg.height+other.r){other.x=x;other.y=y;break;}}
   }
   this.refine([p.id,q.id],position,p.family,p.tier,velocity);
  }
@@ -108,7 +181,7 @@ class Session {
  contacts(){
   const a=this.items;
   for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){
-   const p=a[i],q=a[j],d=distance(p,q);if(d>p.r+q.r)continue;
+   const p=a[i],q=a[j],hit=rockContact(p,q);if(!hit)continue;
    if(this.mode==="fling"&&(p.shotActive||q.shotActive)){
     if(this.policy.canJoin(p,q,this.cfg.prices.length)){this.join(p,q);return;}
     // An incompatible impact destroys both bodies, including partial clusters.
@@ -116,7 +189,7 @@ class Session {
     this.stats.destroyed+=p.units+q.units;
     this.emit("destroyed",{items:[{...p},{...q}],x:(p.x+q.x)/2,y:(p.y+q.y)/2});return;
    }
-   const nx=d?(q.x-p.x)/d:1,ny=d?(q.y-p.y)/d:0,over=p.r+q.r-d;
+   const {nx,ny,over}=hit;
    p.x-=nx*over/2;p.y-=ny*over/2;q.x+=nx*over/2;q.y+=ny*over/2;
    const rel=(p.vx-q.vx)*nx+(p.vy-q.vy)*ny;
    if(rel>0){p.vx-=rel*nx*.65;p.vy-=rel*ny*.65;q.vx+=rel*nx*.65;q.vy+=rel*ny*.65;}
@@ -128,15 +201,17 @@ class Session {
    p.x+=p.vx*dt;p.y+=(p.vy+this.cfg.drift)*dt;p.vx*=decay;p.vy*=decay;
    if(p.shotActive&&Math.hypot(p.vx,p.vy)<this.cfg.shotMinSpeed)p.shotActive=false;
    if(p.x<p.r||p.x>this.cfg.width-p.r){p.x=Math.max(p.r,Math.min(this.cfg.width-p.r,p.x));p.vx*=-.5;p.shotActive=false;}
-   if(p.y<-p.r){p.y=-p.r;p.vy=Math.abs(p.vy)*.5;p.shotActive=false;}
+   if(p.y<p.r){p.y=p.r;if(p.vy<0){p.vy=Math.abs(p.vy)*.5;p.shotActive=false;}}
   }
   this.contacts();
+  // Contact separation can also push bodies beyond the visible walls.
+  for(const p of this.items){p.x=Math.max(p.r,Math.min(this.cfg.width-p.r,p.x));p.y=Math.max(p.r,p.y);}
   this.resolveFloor();
  }
- tick(){if(this.status!=="running")return;const dt=this.cfg.dt;this.time+=dt;this.energy=Math.max(0,this.energy-this.cfg.energyDrain*dt);if(this.time>=this.nextAttack){this.breach+=2;this.hull=Math.max(0,this.hull-8);this.nextAttack=this.time+this.attackDelay();this.emit("attack",{breach:this.breach});}this.hull=Math.max(0,this.hull-this.breach*this.cfg.hullDrain*dt);if(this.energy<=0||this.hull<=0){this.end(this.energy<=0?"Reactor depleted":"Hull lost");return;}if(this.time>=this.nextSpawn){if(this.items.length<this.cfg.maxFieldItems)this.spawn();this.nextSpawn=this.time+this.cfg.spawnEvery;}
+ tick(){if(this.status!=="running")return;const dt=this.cfg.dt;this.time+=dt;this.energy=Math.max(0,this.energy-this.cfg.energyDrain*dt);if(this.time>=this.nextAttack){this.breach+=2;this.hull=Math.max(0,this.hull-8);this.nextAttack=this.time+this.attackDelay();this.emit("attack",{breach:this.breach});}this.hull=Math.max(0,this.hull-this.breach*this.cfg.hullDrain*dt);if(this.energy<=0||this.hull<=0){this.end(this.energy<=0?"Reactor depleted":"Hull lost");return;}if(this.time>=this.nextSpawn){this.dropOre();this.nextSpawn=this.time+this.cfg.spawnEvery;}
  for(let sub=0;sub<this.cfg.motionSubsteps&&this.status==="running";sub++)this.move(dt/this.cfg.motionSubsteps);
  }
 }
 
 function createSession(options){return new Session(options);}
-export {createSession};
+export {createSession,LEVELS,rockPieces,rockHit,rockContact};

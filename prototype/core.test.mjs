@@ -1,4 +1,4 @@
-import {createSession} from './core.mjs';
+import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
  const a=createSession({seed:7}),b=createSession({seed:7});for(let i=0;i<600;i++){a.tick();b.tick();}assert(JSON.stringify(a.snapshot())===JSON.stringify(b.snapshot()),"determinism");
@@ -23,7 +23,46 @@ function checks(createSession,assert){
  const passive=createSession({mode:"fling"});passive.items=[];passive.spawn(100,100,"Fe");passive.spawn(120,100,"Fe");passive.contacts();assert(passive.items.length===2,"passive matching contacts do not merge");
  const wrongTier=createSession({mode:"fling"});wrongTier.items=[];const first=wrongTier.spawn(100,100,"Fe"),second=wrongTier.spawn(120,100,"Fe");second.tier=2;wrongTier.fling(first.id,-50,0);wrongTier.contacts();assert(wrongTier.items.length===0,"different tier is incompatible");
  const wall=createSession({mode:"fling"});wall.items=[];const nearWall=wall.spawn(15,100,"Fe");wall.fling(nearWall.id,100,0);wall.move(.02);assert(!nearWall.shotActive,"wall bounce ends shot eligibility");
- for(const mode of ["line","fling"]){const d=createSession({mode,config:{attackMin:1000,attackMax:1000,energyDrain:0}});assert(d.items.length===9,"lower initial density");for(let i=0;i<7200;i++){d.tick();assert(d.items.length<=d.cfg.maxFieldItems,"bounded mining density");}}
+ for(const mode of ["line","fling"]){const d=createSession({mode,config:{attackMin:1000,attackMax:1000,energyDrain:0}});assert(d.items.length===3,"gentle initial density");for(let i=0;i<7200;i++){d.tick();assert(d.items.length<=d.cfg.maxFieldItems,"bounded mining density");}}
+ // Physics and drawing share the exact normalized convex outlines.
+ const geometry=createSession({mode:"fling",config:{initialCount:0}});
+ const rock=geometry.spawn(100,100,"Fe");
+ assert(rockPieces(rock)[0].length===8&&rockHit(rock,100,100),"irregular rock shape");
+ assert(!rockHit(rock,113,113),"empty clipped corner is not a hit");
+ const otherRock=geometry.spawn(140,100,"Cu");
+ assert(!rockContact(rock,otherRock),"separated polygons do not collide");
+ otherRock.x=120;assert(rockContact(rock,otherRock),"overlapping polygons collide");
+ let foundEmptyCircle=false;
+ for(let dx=0;dx<=28;dx++)for(let dy=-28;dy<=28;dy++){
+  if(Math.hypot(dx,dy)>28)continue;
+  otherRock.x=rock.x+dx;otherRock.y=rock.y+dy;
+  if(!rockContact(rock,otherRock))foundEmptyCircle=true;
+ }
+ assert(foundEmptyCircle,"circle approximation would report a false collision");
+ rock.units=2;rock.r=17;
+ assert(rockPieces(rock).length===2&&rockHit(rock,100,100),"semi merge has compound outline");
+ // All profiles share the simulation but have distinct pacing.
+ for(const mode of ["line","fling"]){
+  const levels=[1,2,3].map(level=>createSession({mode,level}));
+  assert(levels.map(s=>s.items.length).join(",")==="3,6,9","level starting counts");
+  assert(levels.map(s=>s.cfg.spawnEvery).join(",")==="5,3,1.5","level intake intervals");
+  assert(levels.map(s=>s.cfg.maxFieldItems).join(",")==="8,14,22","level density caps");
+  const training=levels[0];
+  for(let i=0;i<240;i++)training.tick();
+  assert(training.items.length===3,"no immediate intake in training");
+  for(let i=0;i<70;i++)training.tick();
+  const dropped=training.items.find(p=>p.droppedAt!==undefined);
+  assert(dropped&&dropped.y>=dropped.r&&dropped.y<=training.cfg.intakeHeight,"intake lands fully inside visible area");
+ }
+ const ceiling=createSession({mode:"fling",config:{initialCount:0}});
+ const upward=ceiling.spawn(180,15,"Fe");ceiling.fling(upward.id,0,100);ceiling.move(.02);
+ assert(upward.y>=upward.r&&upward.vy>0&&!upward.shotActive,"upward shot rebounds at visible ceiling");
+ const jam=createSession({config:{initialCount:0,maxFieldItems:30}});
+ const lanes=Math.floor(jam.cfg.width/(2*jam.cfg.radius+8));
+ for(let i=0;i<lanes;i++)jam.spawn((i+.5)*jam.cfg.width/lanes,jam.cfg.intakeHeight/2,"Fe");
+ assert(!jam.dropOre()&&jam.items.length===lanes,"blocked intake waits without overlap");
+ const full=createSession();while(full.items.length<full.cfg.maxFieldItems)full.spawn(40,100,"Fe");
+ assert(!full.dropOre(),"intake honors level capacity");
  // Physical deliveries are independent of gesture mode and commercial cargo.
  for(const mode of ["line","fling"]){
   const quotaRun=createSession({mode,config:{quotaCount:1,initialCount:0}});
