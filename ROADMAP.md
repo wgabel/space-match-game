@@ -29,21 +29,22 @@ Build small playable increments; update these documents when decisions change. E
 - [ ] 2.4 Implement reactor depletion, unavailable processing, optional recovery window and terminal failure when no recovery is possible.
 - [ ] 2.5 Balance mining rates and fuel costs; verify that survival competes with merging rather than becoming impossible or automatic.
 
-## Phase 3 — Cargo and complete expedition (MVP)
+## Phase 3 — Cargo, random events and complete expedition (MVP)
 
 - [ ] 3.1 Implement independent fixed commercial cargo capacity (initial 12 slots), no stacking, one slot per item, occupancy and estimated value.
 - [ ] 3.2 Add storage, retrieval and replacement/discard. No direct storage merges; each item has exactly one owner/location.
 - [ ] 3.3 Add price table and tier-based value; validate cargo compression and limited-capacity decisions.
-- [ ] 3.4 Define shutdown penalty and extraction availability; implement voluntary extraction, failure, settlement, earnings summary and restart. Settlement pays at most once.
-- [ ] 3.5 Add readable HUD, short tutorial and essential feedback. Acceptance: complete a run, refuel, fill cargo, replace an item, extract and receive credits; also fail and restart.
-- [ ] 3.6 Headless deterministic full-expedition test plus human playtest. Measure run duration, merge counts, fuel balance, cargo occupancy/value, losses and extraction decisions. Test full cargo, insufficient reserves, expiry and repeated settlement.
+- [ ] 3.4 Implement terminal run state and automatic sale of all remaining commercial cargo, including on resource exhaustion or critical damage; credit earnings exactly once, display results and allow restart. No manual trading or sale action. Optional voluntary termination remains undecided.
+- [ ] 3.5 Implement seeded random event scheduling and one pirate attack event: hull damage, visible repair material requirements, mineral routing to repairs, consequences for unresolved damage and critical damage termination. No piloting or combat controls. Verify that consumed repair cargo is not sold.
+- [ ] 3.5a Add readable HUD, short tutorial and essential feedback. Acceptance: refuel, fill and optimize cargo, respond to a pirate attack, end the run, receive automatic credits and restart.
+- [ ] 3.6 Headless deterministic full-expedition test plus human playtest. Measure run duration, merge counts, fuel balance, cargo occupancy/value, losses, repair demand, event response and end reason. Test full cargo, insufficient reserves, expiry, damage, deterministic events and repeated settlement.
 - [ ] 3.7 Verify that removing the graphical adapter leaves core tests and the headless host working; replay the same commands through the graphical adapter and compare logical results.
 
-MVP gate: manual merge/survival/cargo gameplay is enjoyable without progression, contracts or advanced machines.
+MVP gate: mining, merging, processing, fueling, random-event response and cargo optimization are enjoyable without progression, contracts or advanced machines. Run-end sales are automatic.
 
-## Phase 4 — Station and progression
+## Phase 4 — Between-run progression
 
-- [ ] 4.1 Add between-run station and persistent credits using versioned engine-neutral saves and a storage port.
+- [ ] 4.1 Add a lightweight between-run upgrade interface and persistent credits using versioned engine-neutral saves and a storage port.
 - [ ] 4.2 Introduce three meaningful upgrades (candidate: reactor efficiency, mining rate, cargo capacity); purchase between runs.
 - [ ] 4.3 Balance upgrade prices and trade-offs; test that upgrades are neither mandatory nor trivially dominant.
 - [ ] 4.4 Add run history/high score and improve replayability.
@@ -59,9 +60,9 @@ MVP gate: manual merge/survival/cargo gameplay is enjoyable without progression,
 
 - [ ] 6.1 Add asteroid sectors with different material distributions and operating demands.
 - [ ] 6.2 Add optional cargo contracts with explicit quantities, tiers and rewards.
-- [ ] 6.3 Evaluate finite asteroid fields/declining yield, extraction incentives and variable markets.
+- [ ] 6.3 Evaluate finite asteroid fields/declining yield and additional terminal conditions; any price variation is configured before the run, not traded during it.
 - [ ] 6.4 Add ship types and operating-cost/capacity trade-offs; evaluate specialized cargo compartments only if useful.
-- [ ] 6.5 Add a small set of readable, solvable events; reject arbitrary failure mechanics.
+- [ ] 6.5 Expand the MVP event system with a small set of readable, solvable resource-based events; reject arbitrary failure and unrelated minigames.
 
 ## Phase 7 — Automation
 
