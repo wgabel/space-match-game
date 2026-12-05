@@ -21,6 +21,8 @@ Build small playable increments; update these documents when decisions change. E
 - [ ] 1.4 Implement authoritative connection obstruction checks and exactly-three matching family/tier merge; produce one next-tier item, cap at four tiers. Test blockers, motion, mismatch, stale IDs, duplication and maximum tier.
 - [ ] 1.5 Playtest moving-item readability, density and merge satisfaction; refine obstruction, nudging, gesture thresholds and commit policy before adding systems.
 
+- [ ] 1.6 Prototype alternative select-and-fling interaction with lightweight portable physics and collision-based Merge-3 eligibility; compare with line mode using equivalent seeds and tuning. Keep the two modes independently selectable for experiments; defer final choice until both are playable with fuel and cargo pressure in the MVP.
+
 ## Phase 2 — Reactor and survival
 
 - [ ] 2.1 Implement reactor capacity, continuous energy drain, mining/refinery power dependency and low-energy feedback.
