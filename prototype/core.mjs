@@ -1,5 +1,5 @@
 // Portable deterministic simulation. No browser or engine imports.
-export const CFG={"width":360,"height":392,"intakeHeight":56,"dropAnimation":0.35,"chuteWidth":64,"quotaFamily":"Fe","quotaTier":1,"quotaCount":3,"quotaWrongLimit":3,"quotaWrongFine":3,"quotaMissingFine":5,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"materialMass":{"Fe":1.3,"Cu":1,"C":0.7,"Fuel":1},"tierMassScale":[1,1.2,1.4,1.6],"mergeRetention":0.5,"completedMergeRetention":0.2,"completedMergeMaxSpeed":45,"restitution":0.3,"scatterRetention":0.7,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
+export const CFG={"width":360,"height":392,"intakeHeight":56,"dropAnimation":0.35,"chuteWidth":64,"quotaFamily":"Fe","quotaTier":1,"quotaCount":3,"quotaWrongLimit":3,"quotaWrongFine":3,"quotaMissingFine":5,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"massDependentLaunch":true,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"materialMass":{"Fe":1.3,"Cu":1,"C":0.7,"Fuel":1},"tierMassScale":[1,1.2,1.4,1.6],"mergeRetention":0.5,"completedMergeRetention":0.2,"completedMergeMaxSpeed":45,"restitution":0.3,"scatterRetention":0.7,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
 // Profiles tune the same simulation; they are not separate game implementations.
 const LEVELS=Object.freeze({
  1:Object.freeze({name:"Training",initialCount:3,maxFieldItems:8,spawnEvery:5,attackMin:80,attackMax:110,energyDrain:.35}),
@@ -139,13 +139,20 @@ class Session {
  }
  nudge(id){const p=this.get(id);if(this.status!=="running"||this.mode!=="line"||!p)return this.result(false,"Unavailable");const a=this.rng.next()*Math.PI*2;p.vx+=Math.cos(a)*95;p.vy+=Math.sin(a)*95;this.stats.nudges++;return this.result(true);}
  // Pull is measured in logical coordinates, opposite to the shot direction.
- shotPreview(dx,dy){
-  const d=Math.hypot(dx,dy);
-  if(!Number.isFinite(d)||d<this.cfg.minPull)return null;
-  const speed=Math.min(this.cfg.flingMaxSpeed,d*this.cfg.flingStrength);
+ shotPreview(id,dx,dy){
+  const p=this.get(id),d=Math.hypot(dx,dy);
+  if(this.status!=="running"||this.mode!=="fling"||!p||!Number.isFinite(d)||d<this.cfg.minPull)return null;
+  const mass=this.cfg.massDependentLaunch?this.bodyMass(p):1;
+  if(!Number.isFinite(mass)||mass<=0)return null;
+  // Same pull produces the same impulse; heavier bodies accelerate less.
+  const speed=Math.min(this.cfg.flingMaxSpeed,d*this.cfg.flingStrength/mass);
+  if(speed<this.cfg.shotMinSpeed)return null;
   return {vx:-dx/d*speed,vy:-dy/d*speed,power:speed/this.cfg.flingMaxSpeed};
  }
- fling(id,dx,dy){const p=this.get(id),shot=this.shotPreview(dx,dy);if(this.status!=="running"||this.mode!=="fling"||!p||!shot)return this.result(false,"Pull farther");p.vx=shot.vx;p.vy=shot.vy;p.shotActive=true;this.stats.flings++;return this.result(true);}
+ fling(id,dx,dy){
+  const shot=this.shotPreview(id,dx,dy);if(!shot)return this.result(false,"Pull farther or select an available item");
+  const p=this.get(id);p.vx=shot.vx;p.vy=shot.vy;p.shotActive=true;this.stats.flings++;return this.result(true);
+ }
  locate(id){const p=this.get(id);if(p)return {p,source:this.items,index:this.items.indexOf(p),field:true};for(const source of [this.cargo,this.reserve]){const index=source.findIndex(p=>p?.id===id);if(index>=0)return {p:source[index],source,index,field:false};}return null;}
  remove(loc){if(loc.field)loc.source.splice(loc.index,1);else loc.source[loc.index]=null;}
  route(id,target,index){const loc=this.locate(id);if(this.status!=="running"||!loc)return this.result(false,"Item unavailable");const p=loc.p;if(p.units>1)return this.result(false,"Complete the 2/3 merge first");const dest=target==="cargo"?this.cargo:target==="reserve"?this.reserve:null;let slot=index;if(dest){if(slot===undefined)slot=dest.findIndex(x=>!x);if(!Number.isInteger(slot)||slot<0||slot>=dest.length)return this.result(false,"Storage full");if(loc.source===dest&&loc.index===slot)return this.result(false,"Already stored");if(dest[slot]){if(target!=="cargo")return this.result(false,"Slot occupied");const old=dest[slot];this.remove(loc);this.returnToField(old);dest[slot]=p;}else{this.remove(loc);dest[slot]=p;}}
