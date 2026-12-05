@@ -72,6 +72,8 @@ MVP gate: mining, merging, processing, fueling, random-event response and cargo 
 - [ ] 6.7 Prototype wreck-field salvage expeditions: machinery fragments, engine parts, electrical components and furnishings; restore parts through merging or recycle them for usable resources. Validate sustainable fuel and repair inputs.
 - [ ] 6.8 Introduce functional recovered equipment and between-run installation (e.g. engine efficiency or passive defense). Design limited recovery allocation versus automatic commercial cargo sale; test that recovered parts are never both sold and retained. No in-run upgrade menus or direct combat.
 
+- [ ] 6.9 Prototype non-launchable salvage restoration targets (e.g. damaged engine). Launch compatible components into the target to advance restoration; validate rejected direct launches, target movement, impact consequences, progress, resource conservation and routing of restored equipment. Test readable target visuals and the additional aiming challenge.
+
 ## Phase 7 — Automation
 
 - [ ] 7.1 Add optional automatic sorting and low-tier merging at an energy cost.
