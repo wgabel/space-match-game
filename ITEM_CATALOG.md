@@ -2,6 +2,8 @@
 
 Status: proposed content roster for discussion; not yet a balanced or implemented item catalog. Read alongside [GAME_DESIGN.md](GAME_DESIGN.md), [INTERACTION_DESIGN.md](INTERACTION_DESIGN.md) and [ROADMAP.md](ROADMAP.md).
 
+See [ITEM_SYSTEM.md](ITEM_SYSTEM.md) for the A02 proposed item-definition, instance, field-body and ownership contract. Catalog examples remain provisional.
+
 ## 1. Scope and terminology
 
 A sector determines the kinds of items and hazards available; the existing Training / Standard / Busy difficulty profiles determine pacing and density independently. A family is a distinct recognizable resource or equipment category, not an individual instance, refinement tier, semi-merge state or cosmetic variant. Count every regularly arriving family (including operational resources and damaged restoration targets) in the sector's common-family budget. Produced items, restoration outputs and tier variants expand the catalog but do not count as separate randomly arriving families unless explicitly included in that sector's intake pool. Keep common drops at three to five families per expedition; add one premium candidate per sector initially, as an uncommon exception. This is a proposed starting budget, not a hard cap for all future content. Do not equate pool size with concurrent field population. Keep early pacing gentle.
