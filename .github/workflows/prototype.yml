@@ -26,6 +26,7 @@ jobs:
           node-version: '22'
       - run: node --check prototype/core.mjs && node --check prototype/web.mjs
       - run: node prototype/core.test.mjs
+      - run: node prototype/item-contract.test.mjs
       - run: node prototype/build.mjs
       - run: node prototype/web.test.mjs
       - uses: actions/upload-artifact@v4
