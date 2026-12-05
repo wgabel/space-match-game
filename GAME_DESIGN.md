@@ -120,3 +120,7 @@ Playtest feedback: the player becomes overwhelmed too quickly. Introduce selecta
 ### Rock shapes and collision rules
 
 Raw and refined minerals use irregular faceted rock silhouettes, not squares. Shapes vary by family; tiers retain clear labels. Physics uses the same convex polygon outlines as the visual representation. A semi-merge is one moving compound body containing two overlapping rock polygons; actual contact with either piece can merge or destroy it under the existing rules. Line obstruction also follows rock edges. Fixed orientation is intentional for the first prototype; evaluate angular motion and rotation separately if they improve aiming rather than adding unpredictable difficulty. Manufactured items may retain more regular silhouettes.
+
+## Expedition item roster (design draft)
+
+See [ITEM_CATALOG.md](ITEM_CATALOG.md) for proposed sector family counts, common intake pools, premium item candidates and rarity rules. This draft is for discussion and does not change current prototype behavior. Sector variety and difficulty pacing are independent.
