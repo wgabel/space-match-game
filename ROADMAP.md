@@ -1,0 +1,81 @@
+# Space Match — Development Roadmap
+
+Design authority: [GAME_DESIGN.md](GAME_DESIGN.md). Mandatory engineering requirements: [ARCHITECTURE.md](ARCHITECTURE.md).
+Status: 2026-12-05. No game implementation yet.
+
+Build small playable increments; update these documents when decisions change. Each slice must have explicit acceptance criteria. Keep checks focused and avoid infrastructure unrelated to the next milestone. All unchecked entries are planned.
+
+## Phase 0 — Code-first foundation
+
+- [x] 0.1 Document game design, architecture and roadmap.
+- [ ] 0.2 Select target platform, portable core language/runtime, initial engine/framework, orientation and input model. Verify the core can be consumed by plausible alternative engines; record trade-offs.
+- [ ] 0.3 Create minimal engine-independent domain/application packages, configuration and composition root. Implement a headless host and independent core build/test workflow.
+- [ ] 0.4 Establish deterministic tick, command/result, snapshot/event and seeded randomness contracts. Acceptance: headless scripted session works without engine initialization.
+- [ ] 0.5 Create minimal graphical adapter and a second simple text/debug presentation using the same core. Verify no engine references in core and identical scripted outcomes. Establish development instructions and concise CI.
+
+## Phase 1 — Moving Merge-3
+
+- [ ] 1.1 Model material family, tier, ID and validated definitions; implement seeded, timed mining intake.
+- [ ] 1.2 Implement logical movement and expiry in the core; render moving objects through adapter. Expose spawn rate and transit time as tuning parameters.
+- [ ] 1.3 Add tap selection/deselection and matching feedback; handle selected items expiring safely.
+- [ ] 1.4 Implement exactly-three matching family/tier merge; produce one next-tier item, cap at four tiers. Test mismatch, stale IDs, duplication and maximum tier.
+- [ ] 1.5 Playtest moving-item readability, density and merge satisfaction; refine interaction before adding systems.
+
+## Phase 2 — Reactor and survival
+
+- [ ] 2.1 Implement reactor capacity, continuous energy drain, mining/refinery power dependency and low-energy feedback.
+- [ ] 2.2 Route carbon to reactor; support raw and higher-tier fuel, energy limits and configurable efficiencies.
+- [ ] 2.3 Implement small operational reserve and retrieval. Prevent unavoidable early starvation from random spawn droughts.
+- [ ] 2.4 Implement reactor depletion, unavailable processing, optional recovery window and terminal failure when no recovery is possible.
+- [ ] 2.5 Balance mining rates and fuel costs; verify that survival competes with merging rather than becoming impossible or automatic.
+
+## Phase 3 — Cargo and complete expedition (MVP)
+
+- [ ] 3.1 Implement independent fixed commercial cargo capacity (initial 12 slots), no stacking, one slot per item, occupancy and estimated value.
+- [ ] 3.2 Add storage, retrieval and replacement/discard. No direct storage merges; each item has exactly one owner/location.
+- [ ] 3.3 Add price table and tier-based value; validate cargo compression and limited-capacity decisions.
+- [ ] 3.4 Define shutdown penalty and extraction availability; implement voluntary extraction, failure, settlement, earnings summary and restart. Settlement pays at most once.
+- [ ] 3.5 Add readable HUD, short tutorial and essential feedback. Acceptance: complete a run, refuel, fill cargo, replace an item, extract and receive credits; also fail and restart.
+- [ ] 3.6 Headless deterministic full-expedition test plus human playtest. Measure run duration, merge counts, fuel balance, cargo occupancy/value, losses and extraction decisions. Test full cargo, insufficient reserves, expiry and repeated settlement.
+- [ ] 3.7 Verify that removing the graphical adapter leaves core tests and the headless host working; replay the same commands through the graphical adapter and compare logical results.
+
+MVP gate: manual merge/survival/cargo gameplay is enjoyable without progression, contracts or advanced machines.
+
+## Phase 4 — Station and progression
+
+- [ ] 4.1 Add between-run station and persistent credits using versioned engine-neutral saves and a storage port.
+- [ ] 4.2 Introduce three meaningful upgrades (candidate: reactor efficiency, mining rate, cargo capacity); purchase between runs.
+- [ ] 4.3 Balance upgrade prices and trade-offs; test that upgrades are neither mandatory nor trivially dominant.
+- [ ] 4.4 Add run history/high score and improve replayability.
+
+## Phase 5 — Crafting and specialized machines
+
+- [ ] 5.1 Define exact mixed-material recipes and machine costs; implement one assembler/fuel recipe.
+- [ ] 5.2 Add machine-specific consumables, power controls, shortage feedback and selective shutdown.
+- [ ] 5.3 Expand materials with silicon and energetic crystals only when they have useful competing destinations.
+- [ ] 5.4 Add selected smelter, recycler, coolant and maintenance systems based on playtest value; test for resource deadlocks and excessive micromanagement.
+
+## Phase 6 — Expedition variety and commercial strategy
+
+- [ ] 6.1 Add asteroid sectors with different material distributions and operating demands.
+- [ ] 6.2 Add optional cargo contracts with explicit quantities, tiers and rewards.
+- [ ] 6.3 Evaluate finite asteroid fields/declining yield, extraction incentives and variable markets.
+- [ ] 6.4 Add ship types and operating-cost/capacity trade-offs; evaluate specialized cargo compartments only if useful.
+- [ ] 6.5 Add a small set of readable, solvable events; reject arbitrary failure mechanics.
+
+## Phase 7 — Automation
+
+- [ ] 7.1 Add optional automatic sorting and low-tier merging at an energy cost.
+- [ ] 7.2 Add reserve thresholds and routing priorities; preserve meaningful manual decisions.
+- [ ] 7.3 Balance automation, manual control and energy demand across ship configurations.
+
+## Phase 8 — Presentation and release preparation
+
+- [ ] 8.1 Refine industrial 2D assets, readability, animation, particles and feedback without modifying core rules.
+- [ ] 8.2 Add machinery audio, ambient music, state warnings and volume settings through adapters.
+- [ ] 8.3 Improve accessibility, device layout, performance and onboarding; test target platforms.
+- [ ] 8.4 Review save compatibility, balance, stability and release packaging.
+
+## Next step
+
+Phase 0.2: select an engine-independent stack and first target adapter. Do not start engine-specific gameplay implementation. Treat later phases as candidate scope, subject to MVP playtesting.
