@@ -9,13 +9,13 @@ function checks(createSession,assert){
  assert(f.shotPreview(0,0)===null&&f.shotPreview(-20,0).power<f.shotPreview(-100,0).power,"preview shares launch power and threshold");
  assert(f.fling(x.id,-100,0).ok&&x.vx===520&&x.shotActive,"strong reversed fling");
  for(let i=0;i<60&&f.items.length===3;i++)f.tick();
- const pair=f.items.find(p=>p.units===2);assert(pair&&f.items.length===2&&pair.vx>0&&pair.vx<260,"compact pair loses movement energy");
+ const pair=f.items.find(p=>p.units===2);assert(pair&&f.items.length===2&&pair.vx>0&&pair.vx<135,"compact pair loses movement energy");
  assert(!f.route(pair.id,"cargo",0).ok,"partial pair cannot be sold");
  for(let i=0;i<60&&f.items.length>1;i++)f.tick();
- assert(f.items.length===1&&f.items[0].tier===2&&f.items[0].units===1&&f.items[0].vx>0,"one fling hits third and refines while moving");
+ assert(f.items.length===1&&f.items[0].tier===2&&f.items[0].units===1&&f.items[0].vx>0&&f.items[0].vx<=45&&!f.items[0].shotActive,"one close triple refines with low passive momentum");
  const g=createSession({mode:"fling"});g.items=[];const a1=g.spawn(80,100,"Cu"),a2=g.spawn(100,100,"Cu"),b1=g.spawn(180,100,"Cu"),b2=g.spawn(200,100,"Cu");g.fling(a1.id,-40,0);g.contacts();g.fling(b1.id,-40,0);g.contacts();
  assert(g.items.length===2&&g.items.every(p=>p.units===2),"two compact pairs");
- g.items[0].x=140;g.items[1].x=160;g.contacts();
+ g.items[0].x=140;g.items[1].x=160;g.fling(g.items[0].id,-40,0);g.contacts();
  assert(g.items.length===2&&g.items.reduce((n,p)=>n+p.units*3**(p.tier-1),0)===4,"pair collision conserves all four units");
  const h=createSession({mode:"fling"});h.items=[];
  const shotIron=h.spawn(100,100,"Fe"),copper=h.spawn(120,100,"Cu");h.contacts();assert(h.items.length===2,"passive incompatible contacts are safe");
@@ -97,16 +97,37 @@ function checks(createSession,assert){
   assert(quotaRun.get(extra.id)&&quotaRun.quota.wrong===0,"closed chute protects other items");
   quotaRun.end("test");assert(quotaRun.penalty===0&&quotaRun.payout===0,"completed quota no fine");
  }
- const violation=createSession({config:{initialCount:0}});
+ // A wrong quota body is retained regardless of form and motion.
+ for(const mode of ["line","fling"]){
+  const reject=createSession({mode,config:{initialCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000,energyDrain:0}});
+  const bad=reject.spawn(180,reject.cfg.height-14,"Cu");
+  for(let i=0;i<120;i++)reject.tick();
+  assert(reject.get(bad.id)===bad&&reject.quota.wrong===0&&reject.items.length===1,"passive wrong ore rests at gate without deletion or repeated fines");
+  const pair=reject.spawn(180,reject.cfg.height-17,"C");pair.units=2;pair.r=17;
+  reject.resolveFloor();
+  assert(reject.get(pair.id)===pair&&pair.units===2&&reject.quota.delivered===0,"wrong partial retained");
+ }
+ const violation=createSession({mode:"fling",config:{initialCount:0}});
  const valuable=violation.spawn(40,100,"Fe");valuable.tier=2;violation.route(valuable.id,"cargo",0);
- const wrongTierItem=violation.spawn(180,violation.cfg.height-14,"Fe");wrongTierItem.tier=2;violation.resolveFloor();
- assert(violation.quota.wrong===1&&violation.quota.delivered===0,"wrong tier incurs a strike");
- const partial=violation.spawn(180,violation.cfg.height-17,"Fe");partial.units=2;partial.r=17;violation.resolveFloor();
- assert(violation.quota.wrong===2&&violation.status==="running","partial merge is not a valid delivery");
- violation.spawn(180,violation.cfg.height-14,"Cu");violation.resolveFloor();
- assert(violation.status==="ended"&&violation.reason==="Company quota violations","third wrong delivery ends expedition");
+ const wrongTierItem=violation.spawn(180,violation.cfg.height-14,"Fe");wrongTierItem.tier=2;
+ violation.fling(wrongTierItem.id,0,-50);violation.resolveFloor();
+ assert(violation.get(wrongTierItem.id)===wrongTierItem&&violation.quota.wrong===1&&wrongTierItem.vy<0&&!wrongTierItem.shotActive,"wrong active shot rebounds and counts once");
+ violation.resolveFloor();assert(violation.quota.wrong===1,"repeat floor check cannot charge the same shot twice");
+ const partial=violation.spawn(180,violation.cfg.height-17,"Fe");partial.units=2;partial.r=17;
+ violation.fling(partial.id,0,-50);violation.resolveFloor();
+ assert(violation.get(partial.id)===partial&&violation.quota.wrong===2&&violation.status==="running","active wrong partial retained with strike");
+ const lastWrong=violation.spawn(180,violation.cfg.height-14,"Cu");violation.fling(lastWrong.id,0,-50);violation.resolveFloor();
+ assert(violation.get(lastWrong.id)===lastWrong&&violation.status==="ended"&&violation.reason==="Company quota violations","third wrong active shot ends expedition without deletion");
  assert(violation.grossSale===9&&violation.penalty===24&&violation.payout===-15,"gross cargo sale minus wrong and missing fines");
  violation.end("again");assert(violation.payout===-15,"quota settlement exactly once");
+ // Successful completion cannot break nearby incompatible partials.
+ const calm=createSession({mode:"fling",config:{initialCount:0}});
+ const c1=calm.spawn(100,100,"Fe");c1.units=2;c1.r=17;
+ const c2=calm.spawn(120,100,"Fe");
+ calm.fling(c1.id,-100,0);calm.contacts();
+ const completed=calm.items[0];assert(completed.tier===2&&!completed.shotActive&&Math.hypot(completed.vx,completed.vy)<=45.000001,"completed merge loses shot eligibility and is speed capped");
+ const nearby=calm.spawn(completed.x+20,completed.y,"Cu");nearby.units=2;nearby.r=17;
+ calm.contacts();assert(calm.items.length===2&&nearby.units===2&&calm.stats.failedContacts===0,"completed product cannot trigger a new breakup");
  const edge=createSession({config:{initialCount:0}});
  const tooFar=edge.spawn(150,edge.cfg.height-14,"Fe");edge.resolveFloor();
  assert(edge.get(tooFar.id)&&edge.quota.delivered===0,"item must fit inside narrow opening");
