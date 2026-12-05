@@ -45,3 +45,7 @@ Agree on the shared basic pool, sector roster, family counts and mixed-recipe in
 ## 5. Equipment capabilities
 
 Functional recovered items and manufactured or purchased modules may grant active abilities or passive modifiers when installed before a run. Alien biological items such as a gland can be equipment, not merely sale commodities. See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md) for the proposed effect catalog, skill bar, loadout and station/space-map loop. Keep ability definitions separate from item appearance and restoration recipes; multiple equipment definitions may share parameterized effects. Premium equipment is optional, never a prerequisite for baseline survival.
+
+## 6. Recipe resolution (A04 draft)
+
+See [RECIPE_SYSTEM.md](RECIPE_SYSTEM.md) for the proposed starter five three-input recipes, order-independent matching, partial branches, compound overflow/ambiguity, and representative ingot-based engine restoration. Earlier fuel and engine examples remain illustrative; A04 proposes 2 raw carbon + raw copper for fuel and a damaged engine + iron ingot + copper ingot for restoration. Revisit engine-component intake utility during A10. No new crafting machine is required.
