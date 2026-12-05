@@ -102,3 +102,5 @@ Phase 0.2: select an engine-independent stack and first target adapter. Do not s
 - [ ] 6.10 Configure sector-specific company quota, entry resource costs, engine capability requirements and penalties; balance increased difficulty against potential earnings.
 
 - [ ] 1.6d Playtest selectable Training, Standard and Busy profiles; validate slower arrivals, lower population, later hazards and a visible ceiling with non-overlapping in-field drops. Tune levels based on human feedback; persistent unlocks remain a progression task.
+
+- [ ] 1.6e Playtest irregular mineral silhouettes with shared polygon collision/line obstruction geometry and compound semi-merges. Assess precision, edge contacts, visual readability and whether angular motion is warranted. Regression tests cover circle false positives and actual overlaps.
