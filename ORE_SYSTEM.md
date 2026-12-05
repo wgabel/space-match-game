@@ -44,3 +44,5 @@ Candidate UX acceptance: on a phone, a new player without a manual can identify 
 ## 4. Next design work
 
 A04: define minimum direct-contact recipe graph, valid partial combinations, branching hints, two-input versus three-input completion, ambiguity/priority, pair+pair conservation, output motion and target restoration; no separate fabrication machine requirement. Use two ore forms and one steel/fuel candidate and a representative engine target rather than a full production catalog. A05: compare physical behavior and visualization on current prototype with user playtest. A07/A09/A10: balance actual fuel, prices, weights and quotas. A15: apply learn-by-doing and contextual visual grammar to all UI (skills, equipment, map, etc.). A03 remains design draft pending catalog review and playtest, not implemented/verified.
+
+A04 design draft: [RECIPE_SYSTEM.md](RECIPE_SYSTEM.md) proposes five starter direct-contact recipes (three refinements, steel and fuel cell), all with three inputs. Numerical balance remains open. See the draft for compound matching and visual previews.
