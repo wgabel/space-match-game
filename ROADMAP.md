@@ -7,6 +7,48 @@ Prototype branch: [playtest instructions](prototype/README.md). Includes initial
 
 Build small playable increments; update these documents when decisions change. Each slice must have explicit acceptance criteria. Keep checks focused and avoid infrastructure unrelated to the next milestone. All unchecked entries are planned.
 
+## Design readiness and analysis gates
+
+This roadmap tracks design maturity separately from implementation completion. An unchecked implementation entry is not necessarily ready to code. Existing prototype behavior is evidence, not an approved final design.
+
+Readiness labels:
+- **Analysis required**: open gameplay or technical decisions; resolve the relevant minimum scope before production implementation.
+- **Prototype / playtest**: a candidate rule or experiment exists; test the uncertain behavior and document findings. Do not equate passing automated tests with gameplay validation.
+- **Design ready**: required behavior, constraints, edge cases and acceptance tests are documented for the specific implementation slice; optional future extensions need not be finalized.
+- **Verified**: implementation meets its acceptance criteria, including human playtest when required.
+
+For each analysis entry, record alternatives considered, chosen rules and rationale, remaining questions, dependencies, a minimum playable experiment if needed, and measurable or observable acceptance criteria in the linked design document. The user must have a chance to evaluate material gameplay decisions before committing to a final design. Do not silently treat illustrative item lists, values or recipes as approved. Focused exploratory prototypes may precede design readiness, but label them as experiments. A gate applies only to its relevant slice; it must not block unrelated maintenance or small experiments.
+
+### Analysis backlog
+
+| ID | System / current maturity | Analysis and decisions required | Minimum design output / exit criteria | Implementation dependencies |
+| --- | --- | --- | --- | --- |
+| A01 | Core architecture and technology — analysis required | Target platforms, portable language/runtime, adapter/engine options, module boundaries, headless host, simulation clock, replay and test strategy; assess current JS prototype and migration costs. | Decision record comparing plausible stacks, a headless/adapter portability experiment and a small migration plan. | 0.2–0.5 |
+| A02 | General item system — analysis required | Item identity versus instance, categories (materials, components, equipment, consumables, premium), variable stages, dimensions and footprints, mass, launchability, permitted actions/destinations, damage and ownership; separate equipment capabilities from item appearance. | Item definition contract and examples covering basic ore, mixed product, damaged target, partial merge and functional premium equipment; ownership/transition rules; no class per item. | 1.1, 5.1, 6.6–6.9, 4.6 |
+| A03 | Basic ores and refinement — analysis required; three-family prototype exists | Final shared ore roster, distinct silhouettes (especially iron versus carbon), tier counts, tier visuals and names, raw/refined utility, quantities, values, weight distribution and merging costs. Decide where fictional recipes depart from metallurgy. | First complete Fe/Cu/C catalog with each stage, use, shape, inputs/output, value and candidate spawn weight; simple balance calculation and readable mobile-size samples. | A02; 1.1, 1.4, 3.3, 5.1 |
+| A04 | Recipes, semi-merges and restoration — analysis required | Identical refinement versus mixed fabrication versus target-based restoration; direct contact vs machine recipes; multiset matching, partial progress, branching, ambiguous results, pair+pair, wrong hits, anchoring and output identity; material accounting. | Explicit starter recipe graph, valid partial/complete collision examples, ambiguity and conservation rules, one damaged-engine restoration walkthrough. | A02–A03; 1.4, 5.1, 6.6–6.9 |
+| A05 | Interaction, physics and readability — prototype / playtest | Choose line/fling/hybrid, aiming strength and gesture precedence, destructive vs passive contacts, polygon/compound boundaries, rotation, wall bounce and movement of heavy targets, touch ergonomics. | Comparable seeded playtests; chosen initial gesture/physics contract; regression and touch acceptance cases; differentiate ore visuals. | 1.2–1.6e; A04 informs later mixed recipes |
+| A06 | Intake, belt and difficulty — prototype / playtest | Arrival rates and field caps, drop zone, congestion, stalled belt, deliberate versus random shots, early onboarding, tier/sector progression versus pacing presets, guaranteed opportunities for essentials. | Training/standard/busy pacing specification, intake fairness criteria and representative playtest runs showing manageable workload. | 1.2, 1.5, 1.6a–e, 2.5 |
+| A07 | Reactor, fuel, machinery and repairs — prototype / playtest | Energy sources and rates, machine demand, recipes, shutdown/recovery, fuel scarcity, repair costs, emergency reserves and trade-offs with quota/cargo; starter sector viability. | Energy/repair budget for starter expedition, machine input/output rules and failure/recovery cases, headless balance scenarios. | A03–A04 for advanced recipes; 2.1–2.5, 3.5, 5.1–5.4 |
+| A08 | Company quota and chute — prototype / playtest | Quota selection and progress, aperture size/placement and fit, accidental entries, completed quota closure, wrong-item strikes, penalties, fairness under congestion, end conditions, interaction with protection effects. | First quota schedule, explicit admission/violation/closure rules and test cases; evaluate player control, mistake rate and recovery. | 1.6c, 3.8, 4.7, 6.10 |
+| A09 | Cargo, recovery and run settlement — prototype / analysis required | Commercial slots vs reserve vs persistent recovery; capacity trade-offs and return routing, partial merges, retained travel materials, auto-sale, negative earnings, failure/recovery, optional early departure and finite fields. | Ownership/settlement examples and ledger covering successful/failed runs, consumed resources, retained equipment, fees and no duplicate sales. | A02, A08; 3.1–3.4, 4.1, 4.6 |
+| A10 | Sector roster, loot tables and premium items — analysis required | Confirm sector sequence and active family budgets, shared basics vs specialized drops, per-sector recipes/hazards/quotas, weighted intake, rare chance per successful arrival, higher-tier/pristine equipment, minimum useful supply; no mandatory premium luck. | Starter asteroid table plus first salvage table with weighted pools, premium outcomes, attainable quota and fuel/repair paths; defer other sectors until needed. | A02–A04, A06–A09; 6.1, 6.6–6.10 |
+| A11 | Equipment and ship loadouts — analysis required | Inventory/recovery acquisition, engine vs module slots, active/passive grants, ship types, rarity, item condition, power/slot budgets, duplicate stacking, installed gear persistence and failure loss. | Starter loadout and owned-item model, slot constraints, recover vs sell examples, two competing builds and validation cases. | A02, A09; 4.1–4.6, 6.4, 6.8 |
+| A12 | Skills and automation — analysis required | Active vs passive, cost/duration/cooldown/charges, effect stacking and timing, intake weighting, belt speed, anchoring and output transfer, chute flicker/forcefield precedence, automation trade-offs, targeting UX. | Minimum effect catalog (one passive, clamp, flicker), effect lifecycle and priority rules, compact skill-bar wireframe and scenarios including rejected/stale target and correct/wrong chute deliveries. | A05, A06, A08, A11; 4.7, 6.11, 7.1–7.3 |
+| A13 | Space map, station economy and progression — analysis required | Node graph, adjacency/travel costs and engine gating, resources retained for travel, unlock rules, station purchases/stock, debt/stranding recovery, upgrade pacing, fixed vs procedural map, progression goals. | Small example graph, departure validation, price/cost budget and worked multi-run progression including failed run and affordable return path. | A09–A11; 4.1–4.5, 4.8, 6.10 |
+| A14 | Hazards and event system — prototype / analysis required | Pirate frequency and repair demand, additional sector hazards, warning times, resource requirements, deterministic scheduling, overlap and severity; avoid unavoidable failure and direct combat. | Event contract, one balanced pirate event and starter-sector fairness cases; later event designs gated individually. | A06–A08; 3.5, 6.5 |
+| A15 | UI, art, onboarding and accessibility — prototype / analysis required | Mobile field space, recognizable item family/stage silhouettes, semi-merge/recipe hints, skill bar, machine targets, map/loadout/settlement layouts, touch/contrast/accessibility, feedback/audio and teaching sequence. | Readable low-fidelity screens and mobile acceptance cases for current scope; production visual/audio direction only after controls are validated. | A03, A05; 3.5a, 4.7–4.8, 8.1–8.3 |
+| A16 | Balance, performance and release — analysis required / ongoing | Run duration, resource economy, profitability, viable strategies, difficulty curve, replayability, target device performance and deterministic regression budgets; save migration and release criteria. | Measured baseline and target acceptance criteria per playable slice; no invented benchmark pass or balance claim. | 3.6–3.7, 4.3–4.4, 7.3, 8.3–8.4 |
+
+Design sources: [GAME_DESIGN.md](GAME_DESIGN.md), [ITEM_CATALOG.md](ITEM_CATALOG.md) (A02–A04, A10), [INTERACTION_DESIGN.md](INTERACTION_DESIGN.md) (A05–A06, A08, A15), [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md) (A11–A13), [ARCHITECTURE.md](ARCHITECTURE.md) (A01 and all technical contracts). Update the source documents with decisions, not a second conflicting specification in this roadmap.
+
+### Near-term design priority
+
+1. A02 general item definitions, A03 shared basic ore catalog, A04 first recipe rules. Keep this to the starter asteroid field and a single representative damaged-engine target; do not design every sector or every equipment item upfront.
+2. A05–A08 and A14–A15: refine the current playable prototype, particularly item readability, density, aiming, quota fairness, survival and hazards. A01 can be evaluated in parallel; the JS prototype is still an experiment.
+3. A09 and A10: specify settlement/recovery and first sector pools before expanding content. Then A11–A13: loadout, abilities and navigation as dependent increments.
+4. A16 is ongoing. Later content systems receive a fresh minimum-scope analysis before implementation.
+
 ## Phase 0 — Code-first foundation
 
 - [x] 0.1 Document game design, architecture and roadmap.
@@ -25,6 +67,12 @@ Build small playable increments; update these documents when decisions change. E
 
 - [ ] 1.6 Prototype alternative select-and-fling interaction with lightweight portable physics and collision-based Merge-3 eligibility; compare with line mode using equivalent seeds and tuning. Keep the two modes independently selectable for experiments; defer final choice until both are playable with fuel and cargo pressure in the MVP.
 
+- [ ] 1.6a Verify reduced ore density in both modes and stronger momentum-preserving compact fling clusters on touch; player feedback favored fling satisfaction. Core regression tests cover single-launch triple merges, unit conservation, routing restrictions and density. Compare the revised prototype before selecting a final interaction mode.
+- [ ] 1.6b Playtest reversed aiming with shared strength preview, explicit tap routing and destructive incompatible active collisions; confirm passive contacts are safe and random fling spam no longer dominates. Tune shot threshold, power and ore density from feedback.
+- [ ] 1.6c Playtest physical quota chute and floor accumulation in both modes. Tune opening width, delivery targets, violations, intake congestion and run-end fines; verify fair opportunities for required deliveries.
+- [ ] 1.6d Playtest selectable Training, Standard and Busy profiles; validate slower arrivals, lower population, later hazards and a visible ceiling with non-overlapping in-field drops. Tune levels based on human feedback; persistent unlocks remain a progression task.
+- [ ] 1.6e Playtest irregular mineral silhouettes with shared polygon collision/line obstruction geometry and compound semi-merges. Assess precision, edge contacts, visual readability and whether angular motion is warranted. Regression tests cover circle false positives and actual overlaps.
+
 ## Phase 2 — Reactor and survival
 
 - [ ] 2.1 Implement reactor capacity, continuous energy drain, mining/refinery power dependency and low-energy feedback.
@@ -42,9 +90,10 @@ Build small playable increments; update these documents when decisions change. E
 - [ ] 3.5 Implement seeded random event scheduling and one pirate attack event: hull damage, visible repair material requirements, mineral routing to repairs, consequences for unresolved damage and critical damage termination. No piloting or combat controls. Verify that consumed repair cargo is not sold.
 - [ ] 3.5a Add readable HUD, short tutorial and essential feedback. Acceptance: refuel, fill and optimize cargo, respond to a pirate attack, end the run, receive automatic credits and restart.
 - [ ] 3.6 Headless deterministic full-expedition test plus human playtest. Measure run duration, merge counts, fuel balance, cargo occupancy/value, losses, repair demand, event response and end reason. Test full cargo, insufficient reserves, expiry, damage, deterministic events and repeated settlement.
+- [ ] 3.8 Validate mandatory quota/chute and penalty settlement for the MVP; depends on A08–A09. The existing prototype is not final balance.
 - [ ] 3.7 Verify that removing the graphical adapter leaves core tests and the headless host working; replay the same commands through the graphical adapter and compare logical results.
 
-MVP gate: mining, merging, processing, fueling, random-event response and cargo optimization are enjoyable without progression, contracts or advanced machines. Run-end sales are automatic.
+MVP gate: mining, merging, processing, fueling, random-event response, company quota handling and cargo optimization are enjoyable without persistent progression or advanced machines. Run-end sales are automatic.
 
 ## Phase 4 — Between-run progression
 
@@ -53,6 +102,7 @@ MVP gate: mining, merging, processing, fueling, random-event response and cargo 
 - [ ] 4.3 Balance upgrade prices and trade-offs; test that upgrades are neither mandatory nor trivially dominant.
 - [ ] 4.4 Add run history/high score and improve replayability.
 
+- [ ] 4.5 Define between-run expedition access rules and material entry costs with engine requirements; distinguish retained travel resources from commercial cargo sold automatically.
 - [ ] 4.6 Implement persistent equipment recovery and inventory; distinguish recovered equipment from automatically sold cargo; add validated pre-run engine/module loadout.
 - [ ] 4.7 Prototype passive intake/conveyor modifier, targeted tractor clamp and automatic quota flicker using portable effect handlers; verify deterministic durations, cooldowns, costs, quota interception and target replacement. Add compact skill bar, target/cancel interaction and passive loadout details.
 - [ ] 4.8 Add a small fixed connected space map with starter asteroid field, salvage destination and station; validate route adjacency, engine requirements and travel costs before departure. Station purchases and loadout changes between runs only; test persistent state and exactly-once payment/settlement.
@@ -78,6 +128,9 @@ MVP gate: mining, merging, processing, fueling, random-event response and cargo 
 
 - [ ] 6.9 Prototype non-launchable salvage restoration targets (e.g. damaged engine). Launch compatible components into the target to advance restoration; validate rejected direct launches, target movement, impact consequences, progress, resource conservation and routing of restored equipment. Test readable target visuals and the additional aiming challenge.
 
+- [ ] 6.10 Configure sector-specific company quota, entry resource costs, engine capability requirements and penalties; balance increased difficulty against potential earnings.
+- [ ] 6.11 Expand equipment-granted active/passive abilities, sector-specific recovered modules and station stock after foundational progression and salvage recipes work. Test forcefield, drop-weight modifiers, stacking caps and alternate loadout strategies; premium equipment must remain optional for basic progression. See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md).
+
 ## Phase 7 — Automation
 
 - [ ] 7.1 Add optional automatic sorting and low-tier merging at an energy cost.
@@ -93,20 +146,4 @@ MVP gate: mining, merging, processing, fueling, random-event response and cargo 
 
 ## Next step
 
-Phase 0.2: select an engine-independent stack and first target adapter. Do not start engine-specific gameplay implementation. Treat later phases as candidate scope, subject to MVP playtesting.
-
-### Interaction playtest follow-up
-
-- [ ] 1.6a Verify reduced ore density in both modes and stronger momentum-preserving compact fling clusters on touch; player feedback favored fling satisfaction. Core regression tests cover single-launch triple merges, unit conservation, routing restrictions and density. Compare the revised prototype before selecting a final interaction mode.
-
-- [ ] 1.6b Playtest reversed aiming with shared strength preview, explicit tap routing and destructive incompatible active collisions; confirm passive contacts are safe and random fling spam no longer dominates. Tune shot threshold, power and ore density from feedback.
-
-- [ ] 1.6c Playtest physical quota chute and floor accumulation in both modes. Tune opening width, delivery targets, violations, intake congestion and run-end fines; verify fair opportunities for required deliveries.
-- [ ] 4.5 Define between-run expedition access rules and material entry costs with engine requirements; distinguish retained travel resources from commercial cargo sold automatically.
-- [ ] 6.10 Configure sector-specific company quota, entry resource costs, engine capability requirements and penalties; balance increased difficulty against potential earnings.
-
-- [ ] 1.6d Playtest selectable Training, Standard and Busy profiles; validate slower arrivals, lower population, later hazards and a visible ceiling with non-overlapping in-field drops. Tune levels based on human feedback; persistent unlocks remain a progression task.
-
-- [ ] 1.6e Playtest irregular mineral silhouettes with shared polygon collision/line obstruction geometry and compound semi-merges. Assess precision, edge contacts, visual readability and whether angular motion is warranted. Regression tests cover circle false positives and actual overlaps.
-
-- [ ] 6.11 Expand equipment-granted active/passive abilities, sector-specific recovered modules and station stock after foundational progression and salvage recipes work. Test forcefield, drop-weight modifiers, stacking caps and alternate loadout strategies; premium equipment must remain optional for basic progression. See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md).
+Design A02–A04 first: establish the starter item contract, basic ore catalog and minimum recipe rules. Continue focused playtests A05–A08 in parallel; retain Phase 0.2 as an open technical decision before production implementation. Do not start engine-specific gameplay implementation or broad speculative framework work. Later phases remain candidate scope subject to design gates and MVP playtesting.
