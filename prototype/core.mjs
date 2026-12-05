@@ -12,9 +12,63 @@ function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
 
 function segmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;const t=d?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/d)):0;return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);}
 
-class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));return items.slice(1).every((b,i)=>all.every(p=>ids.has(p.id)||segmentDistance(p,items[i],b)>p.r+2));}}
+// Convex, normalized mineral outlines. The adapter draws these same vertices.
+const ROCK_SHAPES={
+ Fe:[[-1,-.15],[-.65,-.8],[.12,-1],[.8,-.64],[1,.15],[.5,.87],[-.24,1],[-.9,.55]],
+ Cu:[[-1,-.2],[-.52,-.9],[.16,-1],[.9,-.6],[1,.18],[.48,1],[-.48,.88],[-.89,.48]],
+ C:[[-1,.05],[-.72,-.75],[-.08,-1],[.64,-.83],[1,-.18],[.78,.6],[.14,1],[-.65,.73]],
+ Fuel:[[-.65,-1],[.65,-1],[1,-.55],[1,.55],[.65,1],[-.65,1],[-1,.55],[-1,-.55]]
+};
+function rockPieces(item){
+ const shape=ROCK_SHAPES[item.family]??ROCK_SHAPES.Fe;
+ // A semi-merge is a compound of two overlapping convex pieces, not a circle.
+ return item.units===2?[-.25,.25].map(offset=>shape.map(([x,y])=>[x*.75+offset,y*.75+offset])):[shape];
+}
+function worldPieces(item){return rockPieces(item).map(poly=>poly.map(([x,y])=>({x:item.x+x*item.r,y:item.y+y*item.r})));}
+function polygonContains(poly,p){
+ let sign=0;
+ for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],cross=(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x);if(Math.abs(cross)<1e-8)continue;const s=Math.sign(cross);if(sign&&sign!==s)return false;sign=s;}
+ return true;
+}
+function rockHit(item,x,y,padding=0){const p={x,y};return worldPieces(item).some(poly=>polygonContains(poly,p)||poly.some((a,i)=>segmentDistance(p,a,poly[(i+1)%poly.length])<=padding));}
+function segmentsCross(a,b,c,d){
+ const cross=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+ return Math.max(Math.min(a.x,b.x),Math.min(c.x,d.x))<=Math.min(Math.max(a.x,b.x),Math.max(c.x,d.x))&&
+ Math.max(Math.min(a.y,b.y),Math.min(c.y,d.y))<=Math.min(Math.max(a.y,b.y),Math.max(c.y,d.y))&&
+ cross(a,b,c)*cross(a,b,d)<=0&&cross(c,d,a)*cross(c,d,b)<=0;
+}
+function rockBlocks(item,a,b){return worldPieces(item).some(poly=>polygonContains(poly,a)||polygonContains(poly,b)||poly.some((p,i)=>{
+ const q=poly[(i+1)%poly.length];return segmentsCross(a,b,p,q)||Math.min(segmentDistance(p,a,b),segmentDistance(q,a,b),segmentDistance(a,p,q),segmentDistance(b,p,q))<=2;
+}));}
+// Separating-axis theorem: only actual polygon overlap/contact counts.
+function polygonContact(a,b,dx,dy){
+ let result=null;
+ for(const poly of [a,b])for(let i=0;i<poly.length;i++){
+  const p=poly[i],q=poly[(i+1)%poly.length],ex=q.x-p.x,ey=q.y-p.y,len=Math.hypot(ex,ey);
+  if(!len)continue;
+  let nx=-ey/len,ny=ex/len;
+  const project=points=>{let lo=Infinity,hi=-Infinity;for(const v of points){const n=v.x*nx+v.y*ny;lo=Math.min(lo,n);hi=Math.max(hi,n);}return [lo,hi];};
+  const [alo,ahi]=project(a),[blo,bhi]=project(b);
+  if(ahi<blo-1e-8||bhi<alo-1e-8)return null;
+  const forward=ahi-blo,backward=bhi-alo;
+  if(backward<forward||(Math.abs(backward-forward)<1e-8&&dx*nx+dy*ny<0)){nx=-nx;ny=-ny;}
+  const over=Math.max(0,Math.min(forward,backward));
+  if(!result||over<result.over)result={nx,ny,over};
+ }
+ return result;
+}
+function rockContact(a,b){
+ if(Math.abs(a.x-b.x)>a.r+b.r||Math.abs(a.y-b.y)>a.r+b.r)return null;
+ let result=null;
+ for(const p of worldPieces(a))for(const q of worldPieces(b)){
+  const hit=polygonContact(p,q,b.x-a.x,b.y-a.y);
+  if(hit&&(!result||hit.over>result.over))result=hit;
+ }
+ return result;
+}
+class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));return items.slice(1).every((b,i)=>all.every(p=>ids.has(p.id)||!rockBlocks(p,items[i],b)));}}
 
-class FlingPolicy {canJoin(a,b,maxTier){return a.family===b.family&&a.family!=="Fuel"&&a.tier===b.tier&&a.tier<maxTier&&distance(a,b)<=a.r+b.r;}}
+class FlingPolicy {canJoin(a,b,maxTier){return a.family===b.family&&a.family!=="Fuel"&&a.tier===b.tier&&a.tier<maxTier;}}
 
 class Session {
  constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};this.level=Number(level);this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
@@ -127,7 +181,7 @@ class Session {
  contacts(){
   const a=this.items;
   for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){
-   const p=a[i],q=a[j],d=distance(p,q);if(d>p.r+q.r)continue;
+   const p=a[i],q=a[j],hit=rockContact(p,q);if(!hit)continue;
    if(this.mode==="fling"&&(p.shotActive||q.shotActive)){
     if(this.policy.canJoin(p,q,this.cfg.prices.length)){this.join(p,q);return;}
     // An incompatible impact destroys both bodies, including partial clusters.
@@ -135,7 +189,7 @@ class Session {
     this.stats.destroyed+=p.units+q.units;
     this.emit("destroyed",{items:[{...p},{...q}],x:(p.x+q.x)/2,y:(p.y+q.y)/2});return;
    }
-   const nx=d?(q.x-p.x)/d:1,ny=d?(q.y-p.y)/d:0,over=p.r+q.r-d;
+   const {nx,ny,over}=hit;
    p.x-=nx*over/2;p.y-=ny*over/2;q.x+=nx*over/2;q.y+=ny*over/2;
    const rel=(p.vx-q.vx)*nx+(p.vy-q.vy)*ny;
    if(rel>0){p.vx-=rel*nx*.65;p.vy-=rel*ny*.65;q.vx+=rel*nx*.65;q.vy+=rel*ny*.65;}
@@ -160,4 +214,4 @@ class Session {
 }
 
 function createSession(options){return new Session(options);}
-export {createSession,LEVELS};
+export {createSession,LEVELS,rockPieces,rockHit,rockContact};
