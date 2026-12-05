@@ -112,3 +112,5 @@ Keep gameplay effects (typed contracts, simulation state, duration/expiry, demer
 ### A05 controlled physics experiments
 
 See [PHYSICS_EXPERIMENTS.md](PHYSICS_EXPERIMENTS.md). Make one meaningful experimental change at a time, keeping independent prototype rules stable. P1 may conserve represented units in the legacy model as a feasibility trial, not claim production instance identity. Use shared geometry, typed physical definitions, authoritative preview queries and bounded deterministic contact resolution. No engine-specific migration or speculative full physics framework in these slices.
+
+P1 experiment: shared simple mass-weighted normal impulse and dissipative merge velocity in portable simulation; no full physics engine, no concrete engine-item branches. Legacy configured family/tier mass represents each body, multiplied by compound count. Later production definitions supply typed mass and capability contracts. Keep conveyor drift separate from collision/shot velocity; anchored target inverse mass is zero when implemented. See PHYSICS_EXPERIMENTS.md.

@@ -93,3 +93,7 @@ Use a common enclosing outline plus visible constituent silhouettes for all inco
 ## Focused A05 experiments
 
 See [PHYSICS_EXPERIMENTS.md](PHYSICS_EXPERIMENTS.md) for the next ordered physics/UX trials. Preserve reverse pullback and route precedence, fixed orientation and separate line-mode baseline for now. Evaluate failed-contact scatter first, then visuals, mass-dependent response, optional partial lifetime and finally mixed recipes after their contract fixture. Aim preview must use the actual shared launch calculation; do not introduce full-path prediction or autoaim without playtest evidence.
+
+### Revised P1 collision motion
+
+Every join/refinement loses movement energy: use mass-weighted incoming velocity times a configurable retention factor. Ordinary impacts use one inverse-mass-weighted normal impulse and penetration correction, with common restitution. The same rule allows light ore to rebound from a heavy engine while hardly moving it; anchored targets later use zero inverse mass. No rotational dynamics. Failed compounds scatter passively without deletion, or bounce intact if there is no legal placement. See PHYSICS_EXPERIMENTS.md. P1 preserves launch mapping; mass-dependent launching remains P3.
