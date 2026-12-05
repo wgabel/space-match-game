@@ -100,3 +100,7 @@ See [EFFECT_SYSTEM.md](EFFECT_SYSTEM.md). Item definitions (including ordinary o
 #### Typed attribute identity
 
 Runtime attribute identity must use strongly typed registered keys/contracts, not strings, name hashes, reflection paths or a central mutable list of names. Subsystems contribute descriptors through explicit composition; configuration uses stable opaque serialized identifiers resolved and validated once into typed handles. Shared semantic contracts are intentional dependencies; concrete items and consuming systems remain independent. Validate uniqueness, target scope, value type, unit and operation compatibility; reject unsupported references before gameplay. See [EFFECT_SYSTEM.md](EFFECT_SYSTEM.md) section 3a. Exact C# API and GUID versus numeric encoding are proposals until A01/A12 validation.
+
+### Shared recipe resolver (A04 draft)
+
+See [RECIPE_SYSTEM.md](RECIPE_SYSTEM.md). A single pure preview/matching service resolves counted typed definition references and explicit target roles; authoritative transformation commits revalidate instance ownership, geometry and availability atomically. Data-defined recipes do not require new item classes or per-recipe handlers. Reject conflicting exact inputs and unresolved prefix conflicts at catalog binding. Effects, motion and presentation remain separate; no implicit recursive output transformation. Mixed compound surplus and ambiguity rules remain design proposals.
