@@ -50,14 +50,30 @@ function checks(createSession,assert){
  const rock=geometry.spawn(100,100,"Fe");
  assert(rockPieces(rock)[0].length===8&&rockHit(rock,100,100),"irregular rock shape");
  assert(!rockHit(rock,113,113),"empty clipped corner is not a hit");
+ for(const family of ["Fe","Cu","C","Fuel"]){
+  const poly=rockPieces({family,units:1})[0];
+  const signs=poly.map((a,i)=>{const b=poly[(i+1)%poly.length],c=poly[(i+2)%poly.length];return Math.sign((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]));}).filter(Boolean);
+  assert(signs.length>=3&&signs.every(x=>x===signs[0]),"each silhouette is convex");
+  for(const axis of [0,1])assert(Math.min(...poly.map(v=>v[axis]))===-1&&Math.max(...poly.map(v=>v[axis]))===1,"shape retains wall/chute extents");
+ }
+ assert(rockPieces({family:"C",units:1})[0].length===5,"carbon has distinct angular shard silhouette");
+ const hints=createSession({mode:"fling",config:{initialCount:0}});
+ const hp=hints.spawn(80,100,"Fe"),hq=hints.spawn(120,100,"Fe"),hr=hints.spawn(160,100,"C");
+ const original=JSON.stringify(hints.snapshot());
+ assert(hints.contactPreview(hp.id,hq.id)==="partial"&&hints.contactPreview(hp.id,hr.id)==="bounce"&&hints.contactPreview(hp.id,hp.id)===null,"preview mirrors policy");
+ assert(JSON.stringify(hints.snapshot())===original,"preview is read-only");
+ hp.units=2;
+ assert(hints.contactPreview(hp.id,hq.id)==="complete"&&hints.contactPreview(hp.id,hr.id)==="scatter","partial outcome hints");
  const otherRock=geometry.spawn(140,100,"Cu");
  assert(!rockContact(rock,otherRock),"separated polygons do not collide");
  otherRock.x=120;assert(rockContact(rock,otherRock),"overlapping polygons collide");
+ // Angular shards have a smaller silhouette than a full radius circle.
+ const shardA=geometry.spawn(100,100,"C"),shardB=geometry.spawn(140,100,"C");
  let foundEmptyCircle=false;
  for(let dx=0;dx<=28;dx++)for(let dy=-28;dy<=28;dy++){
   if(Math.hypot(dx,dy)>28)continue;
-  otherRock.x=rock.x+dx;otherRock.y=rock.y+dy;
-  if(!rockContact(rock,otherRock))foundEmptyCircle=true;
+  shardB.x=shardA.x+dx;shardB.y=shardA.y+dy;
+  if(!rockContact(shardA,shardB))foundEmptyCircle=true;
  }
  assert(foundEmptyCircle,"circle approximation would report a false collision");
  rock.units=2;rock.r=17;
