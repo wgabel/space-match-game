@@ -72,3 +72,7 @@ Do not add abstract factories, inheritance hierarchies, generic managers, interf
 - Acceptance: removing the graphical adapter does not break headless builds/tests; identical scripted commands through adapters yield equivalent logical state; replacing presentation code requires no changes to domain rules.
 
 Exact package names, engine, language, dependency injection library, rendering API and platform are intentionally undecided. Select and document them in Phase 0. Do not select an engine that forces gameplay rules into scenes or engine callbacks.
+
+### Quota and floor boundaries
+
+Quota acceptance, aperture geometry, floor retention, wrong-delivery counting, closure and run termination are deterministic simulation rules, not UI drop targets. Each accepted or rejected chute delivery removes exactly one physical body from the processing area; quota items never enter commercial cargo. Keep requirements and fines in session configuration, expose progress and geometry in snapshots, publish delivery events, and calculate net settlement from gross cargo sale minus fines exactly once. Future sector eligibility and entry costs should be separate from in-run quota settlement and validated before departure. Keep these rules independent of rendering and interaction mode.
