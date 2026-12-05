@@ -1,5 +1,5 @@
 // Portable deterministic simulation. No browser or engine imports.
-export const CFG={"width":360,"height":392,"intakeHeight":56,"dropAnimation":0.35,"chuteWidth":64,"quotaFamily":"Fe","quotaTier":1,"quotaCount":3,"quotaWrongLimit":3,"quotaWrongFine":3,"quotaMissingFine":5,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"massDependentLaunch":true,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"materialMass":{"Fe":1.3,"Cu":1,"C":0.7,"Fuel":1},"tierMassScale":[1,1.2,1.4,1.6],"mergeRetention":0.5,"completedMergeRetention":0.2,"completedMergeMaxSpeed":45,"restitution":0.3,"scatterRetention":0.7,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
+export const CFG={"width":360,"height":392,"intakeHeight":56,"dropAnimation":0.35,"chuteWidth":64,"quotaFamily":"Fe","quotaTier":1,"quotaCount":3,"quotaWrongLimit":3,"quotaWrongFine":3,"quotaMissingFine":5,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"massDependentLaunch":true,"partialLifetime":0,"expiryScatterSpeed":55,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"materialMass":{"Fe":1.3,"Cu":1,"C":0.7,"Fuel":1},"tierMassScale":[1,1.2,1.4,1.6],"mergeRetention":0.5,"completedMergeRetention":0.2,"completedMergeMaxSpeed":45,"restitution":0.3,"scatterRetention":0.7,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
 // Profiles tune the same simulation; they are not separate game implementations.
 const LEVELS=Object.freeze({
  1:Object.freeze({name:"Training",initialCount:3,maxFieldItems:8,spawnEvery:5,attackMin:80,attackMax:110,energyDrain:.35}),
@@ -71,7 +71,7 @@ class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));retu
 class FlingPolicy {canJoin(a,b,maxTier){return a.family===b.family&&a.family!=="Fuel"&&a.tier===b.tier&&a.tier<maxTier;}}
 
 class Session {
- constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};this.level=Number(level);this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
+ constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
  subscribe(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  emit(type,data={}){for(const fn of this.listeners)fn({type,...data});}
  attackDelay(){return this.cfg.attackMin+this.hazardRng.next()*(this.cfg.attackMax-this.cfg.attackMin);}
@@ -90,7 +90,7 @@ class Session {
   return false;
  }
  get(id){return this.items.find(p=>p.id===id);}
- snapshot(){return {mode:this.mode,level:this.level,levelName:LEVELS[this.level].name,intake:{height:this.cfg.intakeHeight,animation:this.cfg.dropAnimation,interval:this.cfg.spawnEvery,capacity:this.cfg.maxFieldItems,remaining:Math.max(0,this.nextSpawn-this.time)},items:this.items.map(p=>({...p})),cargo:this.cargo.map(p=>p&&({...p})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.cfg.prices[p.tier-1]:0),0),stats:{...this.stats}};}
+ snapshot(){return {mode:this.mode,level:this.level,levelName:LEVELS[this.level].name,intake:{height:this.cfg.intakeHeight,animation:this.cfg.dropAnimation,interval:this.cfg.spawnEvery,capacity:this.cfg.maxFieldItems,remaining:Math.max(0,this.nextSpawn-this.time)},items:this.items.map(p=>({...p,stability:p.expiresAtTick===undefined?null:Math.max(0,(p.expiresAtTick-this.tickIndex)/(p.expiresAtTick-p.createdAtTick))})),cargo:this.cargo.map(p=>p&&({...p})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,tickIndex:this.tickIndex,partialLifetime:this.mode==="fling"?this.cfg.partialLifetime:0,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.cfg.prices[p.tier-1]:0),0),stats:{...this.stats}};}
  result(ok,reason=""){if(!ok)this.emit("rejected",{reason});return {ok,reason};}
  matching(items){return items.length===3&&new Set(items.map(p=>p.id)).size===3&&items.every(p=>p.family===items[0].family&&p.tier===items[0].tier&&p.tier<this.cfg.prices.length&&p.family!=="Fuel");}
  preview(ids){if(this.mode!=="line")return false;const a=ids.map(id=>this.get(id));if(!a.length||a.some(p=>!p)||new Set(ids).size!==ids.length||a.some(p=>p.family!==a[0].family||p.tier!==a[0].tier)||a[0].tier===this.cfg.prices.length||a[0].family==="Fuel")return false;return this.policy.canMerge(a,this.items);}
@@ -122,12 +122,16 @@ class Session {
    Object.assign(carrier,position,velocity,{units:2,r:this.cfg.radius*1.22});
    carrier.x=Math.max(carrier.r,Math.min(this.cfg.width-carrier.r,carrier.x));
    carrier.y=Math.max(carrier.r,Math.min(this.cfg.height-carrier.r,carrier.y));
+   if(this.cfg.partialLifetime>0){
+    carrier.createdAtTick=this.tickIndex;
+    carrier.expiresAtTick=this.tickIndex+Math.ceil(this.cfg.partialLifetime/this.cfg.dt);
+   }
    this.emit("joined",{ids:[p.id,q.id],item:{...carrier}});return;
   }
   this.items=this.items.filter(a=>a.id!==p.id&&a.id!==q.id);
   if(total===4){
    // Pair + pair consumes three units, retaining the fourth as a single.
-   Object.assign(other,{units:1,r:this.cfg.radius,shotActive:false,vx:0,vy:0});this.items.push(other);
+   Object.assign(other,{units:1,r:this.cfg.radius,shotActive:false,vx:0,vy:0});this.clearStability(other);this.items.push(other);
    // Separate the remainder from the newly refined body before the next contact.
    const separation=2*this.cfg.radius+2;
    const angle=Math.atan2(other.y-carrier.y,other.x-carrier.x);
@@ -141,7 +145,7 @@ class Session {
  // Pull is measured in logical coordinates, opposite to the shot direction.
  shotPreview(id,dx,dy){
   const p=this.get(id),d=Math.hypot(dx,dy);
-  if(this.status!=="running"||this.mode!=="fling"||!p||!Number.isFinite(d)||d<this.cfg.minPull)return null;
+  if(this.status!=="running"||this.mode!=="fling"||!p||this.expiredPartial(p)||!Number.isFinite(d)||d<this.cfg.minPull)return null;
   const mass=this.cfg.massDependentLaunch?this.bodyMass(p):1;
   if(!Number.isFinite(mass)||mass<=0)return null;
   // Same pull produces the same impulse; heavier bodies accelerate less.
@@ -228,10 +232,16 @@ class Session {
  // Plan all constituent placements before changing ownership. A full board
  // may block breakup; never discard represented units to make room.
  scatter(p,q,hit){
-  const before=[{...p},{...q}],x=(p.x+q.x)/2,y=(p.y+q.y)/2;
-  const total=p.units+q.units,others=this.items.filter(a=>a!==p&&a!==q);
+  return this.releaseMembers([p,q],(p.x+q.x)/2,(p.y+q.y)/2,Math.atan2(hit.ny,hit.nx));
+ }
+ clearStability(p){delete p.createdAtTick;delete p.expiresAtTick;}
+ expiredPartial(p){return p.units>1&&p.expiresAtTick!==undefined&&this.tickIndex>=p.expiresAtTick;}
+ // Expiry and failed impacts share the atomic placement operation.
+ releaseMembers(sources,x,y,angle,{expiry=false}={}){
+  const before=sources.map(p=>({...p}));
+  const total=before.reduce((n,p)=>n+p.units,0),others=this.items.filter(a=>!sources.includes(a));
   const members=before.flatMap(source=>Array.from({length:source.units},(_,i)=>({source,first:i===0})));
-  const r=this.cfg.radius,angle=Math.atan2(hit.ny,hit.nx);
+  const r=this.cfg.radius;
   const placements=[];
   for(const [i,member] of members.entries()){
    const preferred=angle+Math.PI+2*Math.PI*i/total;
@@ -251,11 +261,26 @@ class Session {
   // outward motion. No secondary contact has active merge eligibility.
   const energy=before.reduce((n,a)=>n+.5*this.bodyMass(a)*(a.vx*a.vx+a.vy*a.vy),0);
   const mass=placements.reduce((n,a)=>n+this.bodyMass(a.body),0);
-  const speed=Math.min(this.cfg.flingMaxSpeed,Math.sqrt(2*energy/mass)*this.cfg.scatterRetention);
-  const bodies=placements.map(({source,first,body,angle})=>({...body,id:first?source.id:this.nextId++,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,shotActive:false}));
+  // Timed breakup has a small authored separation impulse even at rest.
+  const speed=Math.min(this.cfg.flingMaxSpeed,Math.max(expiry?this.cfg.expiryScatterSpeed:0,Math.sqrt(2*energy/mass)*this.cfg.scatterRetention));
+  const bodies=placements.map(({source,first,body,angle})=>{
+   const out={...body,id:!expiry&&first?source.id:this.nextId++,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,shotActive:false};
+   this.clearStability(out);return out;
+  });
   this.items=[...others,...bodies];
   this.stats.scattered+=total;
   return true;
+ }
+ expirePartials(){
+  for(const p of [...this.items]){
+   if(!this.expiredPartial(p))continue;
+   p.shotActive=false;
+   // If placement is blocked, retain the intact expired body and retry
+   // next tick. Expired bodies can move passively but cannot merge/launch.
+   if(this.releaseMembers([p],p.x,p.y,(p.id%8)*Math.PI/4,{expiry:true})){
+    this.stats.expired++;this.emit("partialExpired",{id:p.id,x:p.x,y:p.y,units:p.units});
+   }
+  }
  }
  failedContact(p,q,hit){
   const x=(p.x+q.x)/2,y=(p.y+q.y)/2;
@@ -269,6 +294,7 @@ class Session {
  contactPreview(sourceId,targetId){
   if(this.mode!=="fling"||this.status!=="running"||sourceId===targetId)return null;
   const a=this.get(sourceId),b=this.get(targetId);if(!a||!b)return null;
+  if(this.expiredPartial(a)||this.expiredPartial(b))return "bounce";
   if(this.policy.canJoin(a,b,this.cfg.prices.length))return a.units+b.units===2?"partial":"complete";
   return a.units>1||b.units>1?"scatter":"bounce";
  }
@@ -276,7 +302,7 @@ class Session {
   const a=this.items;
   for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){
    const p=a[i],q=a[j],hit=rockContact(p,q);if(!hit)continue;
-   if(this.mode==="fling"&&(p.shotActive||q.shotActive)){
+   if(this.mode==="fling"&&(p.shotActive||q.shotActive)&&!this.expiredPartial(p)&&!this.expiredPartial(q)){
     if(this.policy.canJoin(p,q,this.cfg.prices.length)){this.join(p,q);return;}
     this.failedContact(p,q,hit);return;
    }
@@ -296,7 +322,7 @@ class Session {
   for(const p of this.items){p.x=Math.max(p.r,Math.min(this.cfg.width-p.r,p.x));p.y=Math.max(p.r,p.y);}
   this.resolveFloor();
  }
- tick(){if(this.status!=="running")return;const dt=this.cfg.dt;this.time+=dt;this.energy=Math.max(0,this.energy-this.cfg.energyDrain*dt);if(this.time>=this.nextAttack){this.breach+=2;this.hull=Math.max(0,this.hull-8);this.nextAttack=this.time+this.attackDelay();this.emit("attack",{breach:this.breach});}this.hull=Math.max(0,this.hull-this.breach*this.cfg.hullDrain*dt);if(this.energy<=0||this.hull<=0){this.end(this.energy<=0?"Reactor depleted":"Hull lost");return;}if(this.time>=this.nextSpawn){this.dropOre();this.nextSpawn=this.time+this.cfg.spawnEvery;}
+ tick(){if(this.status!=="running")return;const dt=this.cfg.dt;this.tickIndex++;this.time+=dt;this.energy=Math.max(0,this.energy-this.cfg.energyDrain*dt);if(this.time>=this.nextAttack){this.breach+=2;this.hull=Math.max(0,this.hull-8);this.nextAttack=this.time+this.attackDelay();this.emit("attack",{breach:this.breach});}this.hull=Math.max(0,this.hull-this.breach*this.cfg.hullDrain*dt);if(this.energy<=0||this.hull<=0){this.end(this.energy<=0?"Reactor depleted":"Hull lost");return;}this.expirePartials();if(this.time>=this.nextSpawn){this.dropOre();this.nextSpawn=this.time+this.cfg.spawnEvery;}
  for(let sub=0;sub<this.cfg.motionSubsteps&&this.status==="running";sub++)this.move(dt/this.cfg.motionSubsteps);
  }
 }

@@ -11,6 +11,7 @@ const effectStyles=Object.freeze({
  merged:{color:'#9fe9d4',duration:360,kind:'ring'},
  bounce:{color:'#dbb17d',duration:220,kind:'burst'},
  scatter:{color:'#f0a36f',duration:350,kind:'burst'},
+ partialExpired:{color:'#e6c77e',duration:350,kind:'burst'},
  quotaRejected:{color:'#e4c782',duration:260,kind:'burst'}
 });
 function tracePolygon(ctx,poly,r,ox=0,oy=0){
@@ -24,6 +25,20 @@ function convexEnvelope(pieces){
 }
 function drawOutline(ctx,points,r,color,width=1.5,padding=2){
  tracePolygon(ctx,points,r+padding);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.stroke();
+}
+// Reusable perimeter progress: distance along the polygon, not vertex count.
+function drawProgressPerimeter(ctx,points,r,fraction){
+ const f=Math.max(0,Math.min(1,fraction));
+ drawOutline(ctx,points,r,'#6a5a45',1.3,2.4);
+ if(f===0)return;
+ const scale=r+2.4,edges=points.map((a,i)=>Math.hypot(points[(i+1)%points.length][0]-a[0],points[(i+1)%points.length][1]-a[1]));
+ let remaining=edges.reduce((n,e)=>n+e,0)*f;
+ ctx.beginPath();ctx.moveTo(points[0][0]*scale,points[0][1]*scale);
+ for(let i=0;i<points.length&&remaining>0;i++){
+  const a=points[i],b=points[(i+1)%points.length],len=edges[i];if(!len)continue;
+  const t=Math.min(1,remaining/len);ctx.lineTo((a[0]+(b[0]-a[0])*t)*scale,(a[1]+(b[1]-a[1])*t)*scale);remaining-=len;
+ }
+ ctx.strokeStyle=f<=.2?'#ff9b72':'#e6c77e';ctx.lineWidth=2;ctx.stroke();
 }
 function drawMotif(ctx,poly,r,style,ox,oy){
  ctx.save();tracePolygon(ctx,poly,r,ox,oy);ctx.clip();ctx.translate(ox,oy);
@@ -46,7 +61,11 @@ function drawMotif(ctx,poly,r,style,ox,oy){
 function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMotion=false}={}){
  const style=mineralStyles[item.family]??mineralStyles.Fe,pieces=rockPieces(item),partial=item.units===2;
  ctx.save();ctx.translate(x,y);
- if(partial)drawOutline(ctx,convexEnvelope(pieces),r,'#e6c77e',1.6,2.4);
+ if(partial){
+  const envelope=convexEnvelope(pieces);
+  if(Number.isFinite(item.stability))drawProgressPerimeter(ctx,envelope,r,item.stability);
+  else drawOutline(ctx,envelope,r,'#e6c77e',1.6,2.4);
+ }
  for(const [i,poly] of pieces.entries()){
   // Subpixel cosmetic jiggle; the enclosing contour remains stationary.
   const dx=partial&&!reducedMotion?Math.sin(now*.008+item.id+i*Math.PI)*.65:0;
@@ -60,7 +79,7 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
  ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
  ctx.fillStyle=style.label;ctx.fillText(label,0,partial?-1:0);
  if(partial){
-  ctx.fillStyle='#192128';ctx.fillRect(-10,r-7,20,10);ctx.font='9px system-ui';ctx.fillStyle='#f4d18c';ctx.fillText('2/3',0,r-2);
+  ctx.fillStyle='#192128';ctx.fillRect(-10,r-7,20,10);ctx.font='9px system-ui';ctx.fillStyle='#f4d18c';ctx.fillText(item.stability===0?'WAIT':'2/3',0,r-2);
  }
  if(hint){
   const good=hint==='partial'||hint==='complete',hx=r*.88,hy=-r*.88;
