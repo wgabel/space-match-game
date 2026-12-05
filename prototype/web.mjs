@@ -1,0 +1,45 @@
+import {createSession,CFG} from './core.mjs';
+const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d'),mode=document.querySelector('#mode'),help=document.querySelector('#help');
+const W=360,H=620,top=57;
+const zones=[{target:'reactor',x:5,y:462,w:112,h:47},{target:'processor',x:124,y:462,w:112,h:47},{target:'repair',x:243,y:462,w:112,h:47},...Array.from({length:8},(_,index)=>({target:'cargo',index,x:6+(index%8)*44,y:535,w:40,h:35})),...Array.from({length:3},(_,index)=>({target:'reserve',index,x:123+index*44,y:579,w:40,h:34}))];
+const colors={Fe:'#a3b8cb',Cu:'#d49a68',C:'#707b89',Fuel:'#82dabb'};
+let game=null,frame=0,last=0,acc=0,feedback='',feedbackUntil=0,transfers=[];
+const inside=(p,z)=>p.x>=z.x&&p.x<=z.x+z.w&&p.y>=z.y&&p.y<=z.y+z.h;
+const zoneAt=p=>zones.find(z=>inside(p,z));
+function pos(e){const r=canvas.getBoundingClientRect();const scale=Math.min(r.width/W,r.height/H);return {x:(e.clientX-r.left-(r.width-W*scale)/2)/scale,y:(e.clientY-r.top-(r.height-H*scale)/2)/scale};}
+function itemAt(p,s){const z=zoneAt(p);if(z?.target==='cargo'||z?.target==='reserve')return s[z.target][z.index];if(p.y<top||p.y>top+CFG.height)return null;return [...s.items].reverse().find(a=>Math.hypot(a.x-p.x,a.y+top-p.y)<a.r+5);}
+function itemPos(id,s){const a=s.items.find(a=>a.id===id);if(a)return {x:a.x,y:a.y+top};for(const target of ['cargo','reserve']){const i=s[target].findIndex(a=>a?.id===id);if(i>=0){const z=zones.find(z=>z.target===target&&z.index===i);return {x:z.x+z.w/2,y:z.y+z.h/2};}}return null;}
+class GestureController{
+ constructor(){this.reset();this.selected=null;}
+ reset(){this.g=null;}
+ down(p,id,s){if(this.g||!game||s.status!=='running')return;const a=itemAt(p,s);if(a)this.g={pointer:id,ids:[a.id],start:p,point:p,moved:false};else if(game.mode==='fling'&&this.selected)this.g={pointer:id,ids:[this.selected],start:p,point:p,moved:false};}
+ move(p,id,s){const g=this.g;if(!g||g.pointer!==id)return;g.point=p;if(Math.hypot(p.x-g.start.x,p.y-g.start.y)>7)g.moved=true;if(game.mode!=='line'||!g.moved)return;const a=itemAt(p,s);if(!a||!s.items.some(x=>x.id===a.id))return;const i=g.ids.indexOf(a.id);if(i===g.ids.length-2&&i>=0)g.ids.pop();else if(i<0&&g.ids.length<3&&game.preview([...g.ids,a.id]))g.ids.push(a.id);}
+ up(p,id,s){const g=this.g;if(!g||g.pointer!==id)return;this.move(p,id,s);const item=g.ids[0],z=zoneAt(p),source=itemPos(item,s);let result;
+ if(!g.moved){if(game.mode==='line')result=game.nudge(item);else this.selected=this.selected===item?null:item;}
+ else if(z&&g.ids.length===1){result=game.route(item,z.target,z.index);if(result.ok&&source)transfers.push({from:source,to:{x:z.x+z.w/2,y:z.y+z.h/2},at:performance.now()});this.selected=null;}
+ else if(g.ids.length===1&&!s.items.some(a=>a.id===item)&&p.y>=top&&p.y<=top+CFG.height){result=game.route(item,'field');this.selected=null;}
+ else if(game.mode==='line'&&g.ids.length===3)result=game.merge(g.ids);
+ else if(game.mode==='fling'){result=game.fling(item,p.x-g.start.x,p.y-g.start.y);this.selected=null;}
+ this.reset();}
+}
+const gestures=new GestureController();
+canvas.addEventListener('pointerdown',e=>{if(!game)return;canvas.setPointerCapture(e.pointerId);gestures.down(pos(e),e.pointerId,game.snapshot());});
+canvas.addEventListener('pointermove',e=>{if(game)gestures.move(pos(e),e.pointerId,game.snapshot());});
+canvas.addEventListener('pointerup',e=>{if(game)gestures.up(pos(e),e.pointerId,game.snapshot());});
+canvas.addEventListener('pointercancel',()=>gestures.reset());
+canvas.addEventListener('lostpointercapture',()=>gestures.reset());
+function start(){game=createSession({mode:mode.value,seed:42});gestures.reset();gestures.selected=null;transfers=[];feedback='';acc=0;game.subscribe(e=>{if(e.type==='attack')feedback='PIRATE ATTACK — repair hull';else if(e.type==='rejected')feedback=e.reason;else if(e.type==='merged')feedback='MERGED';else return;feedbackUntil=performance.now()+1500;});help.textContent=mode.value==='line'?'Draw through 3 matching ores. Tap to nudge. Drag to machines or cargo.':'Tap to select, then swipe to fling. Matching contacts join. Drag to machines or cargo.';}
+document.querySelector('#restart').onclick=start;
+function rect(x,y,w,h,fill,stroke){ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);}}
+function text(t,x,y,size=11,color='#dce6ee',align='left'){ctx.font=size+'px system-ui';ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(t,x,y);}
+function ore(a,x,y,r=14,selected=false){rect(x-r,y-r,r*2,r*2,colors[a.family]||'#fff',selected?'#7bffce':'#26333f');text(a.family==='Fuel'?'FUEL':a.family+' '+a.tier,x,y+4,10,'#101820','center');}
+function line(points,color,dash=[]){if(points.length<2)return;ctx.beginPath();ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=3;ctx.moveTo(points[0].x,points[0].y);for(const p of points.slice(1))ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash([]);}
+function draw(now){rect(0,0,W,H,'#192128');if(!game){text('Choose a mode and press Start',180,280,16,'#dce6ee','center');return;}const s=game.snapshot();text('ENERGY '+Math.ceil(s.energy)+'%',7,14);text('HULL '+Math.ceil(s.hull)+'%',188,14);rect(7,20,165,8,'#374653');rect(7,20,165*s.energy/100,8,'#77c6a5');rect(188,20,165,8,'#374653');rect(188,20,165*s.hull/100,8,s.breach?'#e27164':'#77c6a5');text(s.breach?'PIRATES — repair demand: '+s.breach+' iron units':'MINING INTAKE  •  '+Math.floor(s.time)+'s',7,45,11,s.breach?'#ff9383':'#aab9c5');
+ rect(5,top,350,400,'#202c35','#566a7a');ctx.save();ctx.beginPath();ctx.rect(5,top,350,400);ctx.clip();for(const a of s.items){if(a.partner&&a.id<a.partner){const b=s.items.find(x=>x.id===a.partner);if(b)line([{x:a.x,y:a.y+top},{x:b.x,y:b.y+top}],'#79c6a5');}ore(a,a.x,a.y+top,a.r,gestures.g?.ids.includes(a.id)||gestures.selected===a.id);}ctx.restore();
+ for(const z of zones){const a=z.target==='cargo'||z.target==='reserve'?s[z.target][z.index]:null;rect(z.x,z.y,z.w,z.h,z.target==='repair'&&s.breach?'#603b38':'#30404c','#647788');if(a)ore(a,z.x+z.w/2,z.y+z.h/2,13);else if(z.target==='reactor') {text('REACTOR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text('C / Fuel',z.x+z.w/2,z.y+33,10,'#9cc9bb','center');}else if(z.target==='processor'){text('PROCESSOR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text(s.processor?'Needs '+(s.processor.family==='C'?'Cu':'C'):'C + Cu → Fuel',z.x+z.w/2,z.y+33,10,'#9cc9bb','center');}else if(z.target==='repair'){text('REPAIR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text(s.breach?'Fe · '+s.breach:'No damage',z.x+z.w/2,z.y+33,10,'#ecc6bd','center');}}
+ text('CARGO '+s.cargo.filter(Boolean).length+'/'+s.cargo.length+'  ·  '+s.value+' credits',7,529);text('RESERVE',7,598);
+ const g=gestures.g;if(g?.moved){const points=g.ids.map(id=>itemPos(id,s)).filter(Boolean);if(points.length){const target=zoneAt(g.point);const a=itemAt(g.point,s);const invalid=game.mode==='line'&&!target&&a&&!g.ids.includes(a.id)&&!game.preview([...g.ids,a.id]);line([...points,g.point],target?'#7bc6ff':invalid?'#ef796b':'#75e4b7',target?[6,4]:[]);}}
+ transfers=transfers.filter(t=>now-t.at<200);for(const t of transfers){const f=Math.max(0,Math.min(1,(now-t.at)/200));ctx.fillStyle='#8fd7ff';ctx.beginPath();ctx.arc(t.from.x+(t.to.x-t.from.x)*f,t.from.y+(t.to.y-t.from.y)*f,6,0,Math.PI*2);ctx.fill();}
+ if(now<feedbackUntil&&feedback){rect(40,top+8,280,23,'#18212c');text(feedback,180,top+24,11,'#ffcaaa','center');}
+ if(s.status==='ended'){rect(26,220,308,130,'#101820','#8d9fab');text('RUN ENDED',180,250,19,'#fff','center');text(s.reason,180,275,14,'#ffcaaa','center');text('Cargo sold: '+s.payout+' credits',180,302,16,'#8fe0bc','center');text('Press Start / restart to try again',180,329,11,'#bdc9d1','center');}}
+function loop(now){acc+=Math.min(.1,(now-(last||now))/1000);last=now;while(acc>=CFG.dt){if(game)game.tick();acc-=CFG.dt;}draw(now);requestAnimationFrame(loop);}requestAnimationFrame(loop);
