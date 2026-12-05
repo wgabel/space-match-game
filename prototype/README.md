@@ -25,3 +25,5 @@ Playtest iteration 5 also replaces square minerals with faceted rock polygons. T
 ### P1 collision experiment
 
 Wrong active shots now bounce singles intact or scatter incomplete pairs into their represented original quantities. Scatter is passive and does not create secondary merges; blocked placement falls back to intact bounce. Merge impacts use mass-weighted velocities with energy loss; contacts use mass-dependent impulses. Existing recipes, pullback launch speeds and run rules remain. This is a legacy quantity-model experiment, not yet full instance-level recipe migration. Actual heavy salvage items are not implemented; a headless heavy-mass fixture verifies the response. See ../PHYSICS_EXPERIMENTS.md.
+
+P1 playtest follow-up: wrong quota bodies are retained; only active wrong shots count strikes. Completed merges become passive with capped residual speed, and semi-merges retain less velocity. This leaves correct quota deliveries and explicit routing consumption intact. Fragility is not implemented.

@@ -1,5 +1,5 @@
 // Portable deterministic simulation. No browser or engine imports.
-export const CFG={"width":360,"height":392,"intakeHeight":56,"dropAnimation":0.35,"chuteWidth":64,"quotaFamily":"Fe","quotaTier":1,"quotaCount":3,"quotaWrongLimit":3,"quotaWrongFine":3,"quotaMissingFine":5,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"materialMass":{"Fe":1.3,"Cu":1,"C":0.7,"Fuel":1},"tierMassScale":[1,1.2,1.4,1.6],"mergeRetention":0.8,"restitution":0.3,"scatterRetention":0.7,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
+export const CFG={"width":360,"height":392,"intakeHeight":56,"dropAnimation":0.35,"chuteWidth":64,"quotaFamily":"Fe","quotaTier":1,"quotaCount":3,"quotaWrongLimit":3,"quotaWrongFine":3,"quotaMissingFine":5,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"materialMass":{"Fe":1.3,"Cu":1,"C":0.7,"Fuel":1},"tierMassScale":[1,1.2,1.4,1.6],"mergeRetention":0.5,"completedMergeRetention":0.2,"completedMergeMaxSpeed":45,"restitution":0.3,"scatterRetention":0.7,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
 // Profiles tune the same simulation; they are not separate game implementations.
 const LEVELS=Object.freeze({
  1:Object.freeze({name:"Training",initialCount:3,maxFieldItems:8,spawnEvery:5,attackMin:80,attackMax:110,energyDrain:.35}),
@@ -107,11 +107,16 @@ class Session {
   const carrier=p.shotActive!==q.shotActive?(p.shotActive?p:q):Math.hypot(p.vx,p.vy)>=Math.hypot(q.vx,q.vy)?p:q;
   const other=carrier===p?q:p;
   const mp=this.bodyMass(p),mq=this.bodyMass(q),sum=mp+mq;
-  const vx=(p.vx*mp+q.vx*mq)/sum*this.cfg.mergeRetention;
-  const vy=(p.vy*mp+q.vy*mq)/sum*this.cfg.mergeRetention;
-  const velocity={vx,vy,shotActive:Math.hypot(vx,vy)>=this.cfg.shotMinSpeed};
+  const total=p.units+q.units,partial=total===2;
+  const retention=partial?this.cfg.mergeRetention:this.cfg.completedMergeRetention;
+  let vx=(p.vx*mp+q.vx*mq)/sum*retention;
+  let vy=(p.vy*mp+q.vy*mq)/sum*retention;
+  const speed=Math.hypot(vx,vy);
+  if(!partial&&speed>this.cfg.completedMergeMaxSpeed){const factor=this.cfg.completedMergeMaxSpeed/speed;vx*=factor;vy*=factor;}
+  // Partial chains remain possible; a completed product cannot start
+  // another merge or failed-contact breakup without a new player shot.
+  const velocity={vx,vy,shotActive:partial&&Math.hypot(vx,vy)>=this.cfg.shotMinSpeed};
   const position={x:(p.x+q.x)/2,y:(p.y+q.y)/2};
-  const total=p.units+q.units;
   if(total===2){
    this.items=this.items.filter(a=>a.id!==other.id);
    Object.assign(carrier,position,velocity,{units:2,r:this.cfg.radius*1.22});
@@ -168,14 +173,27 @@ class Session {
    if(p.y+p.r<this.cfg.height)continue;
    const left=(this.cfg.width-this.cfg.chuteWidth)/2,right=(this.cfg.width+this.cfg.chuteWidth)/2;
    if(this.quota.delivered<this.quota.required&&p.x-p.r>=left&&p.x+p.r<=right){
-    this.remove(this.locate(p.id));
     if(p.units===1&&p.family===this.quota.family&&p.tier===this.quota.tier){
+     this.remove(this.locate(p.id));
      this.quota.delivered++;
      this.emit("quotaDelivered",{item:{...p},delivered:this.quota.delivered,required:this.quota.required});
     }else{
-     this.quota.wrong++;
-     this.emit("quotaWrong",{item:{...p},wrong:this.quota.wrong,limit:this.quota.wrongLimit});
-     if(this.quota.wrong>=this.quota.wrongLimit)this.end("Company quota violations");
+     // Wrong material is physically rejected, not consumed. Only an
+     // active shot incurs a strike; passive drift/impact cannot repeatedly
+     // charge fines for an item resting against the closed admission gate.
+     const deliberate=p.shotActive;
+     const incoming=p.vy;
+     p.y=this.cfg.height-p.r;
+     p.shotActive=false;
+     if(deliberate||incoming>=this.cfg.shotMinSpeed){
+      p.vy=-Math.max(35,Math.min(100,Math.max(0,incoming)*this.cfg.restitution));
+      this.emit("quotaRejected",{item:{...p},x:p.x,y:p.y});
+     }else if(incoming+this.cfg.drift>=0)p.vy=0;
+     if(deliberate){
+      this.quota.wrong++;
+      this.emit("quotaWrong",{item:{...p},wrong:this.quota.wrong,limit:this.quota.wrongLimit});
+      if(this.quota.wrong>=this.quota.wrongLimit)this.end("Company quota violations");
+     }
     }
    }else{
     p.y=this.cfg.height-p.r;

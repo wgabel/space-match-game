@@ -75,7 +75,7 @@ Exact package names, engine, language, dependency injection library, rendering A
 
 ### Quota and floor boundaries
 
-Quota acceptance, aperture geometry, floor retention, wrong-delivery counting, closure and run termination are deterministic simulation rules, not UI drop targets. Each accepted or rejected chute delivery removes exactly one physical body from the processing area; quota items never enter commercial cargo. Keep requirements and fines in session configuration, expose progress and geometry in snapshots, publish delivery events, and calculate net settlement from gross cargo sale minus fines exactly once. Future sector eligibility and entry costs should be separate from in-run quota settlement and validated before departure. Keep these rules independent of rendering and interaction mode.
+Quota acceptance, aperture geometry, floor retention, wrong-delivery counting, closure and run termination are deterministic simulation rules, not UI drop targets. Only accepted chute deliveries remove a body; rejected bodies remain on the field. Active wrong shots incur at most one violation, with eligibility cleared on rejection; passive drift is not fined in the P1 follow-up. Quota items never enter commercial cargo. Keep requirements and fines in session configuration, expose progress and geometry in snapshots, publish delivery events, and calculate net settlement from gross cargo sale minus fines exactly once. Future sector eligibility and entry costs should be separate from in-run quota settlement and validated before departure. Keep these rules independent of rendering and interaction mode.
 
 ### Expedition pacing and intake boundary
 
