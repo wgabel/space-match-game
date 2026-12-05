@@ -76,7 +76,7 @@ Design sources: [GAME_DESIGN.md](GAME_DESIGN.md), [ITEM_CATALOG.md](ITEM_CATALOG
 ### A05 experiment order
 
 - [ ] A05-P1 Failed-contact scatter, dissipative merge velocity and mass-dependent impacts (1.6b); implemented/deployed, user accepts fling feel provisionally. Residual feel and explicit anti-clearing confirmation remain open; proceed to P2 without arbitrary retuning.
-- [ ] A05-P2 Distinct mineral silhouettes (especially Fe vs C) and reusable semi-merge/impact visuals (1.6e). Next experiment.
+- [ ] A05-P2 Distinct mineral silhouettes (especially Fe vs C), reusable semi-merge/impact visuals and core-backed compatibility hints (1.6e). Prototype prepared; phone playtest pending.
 - [ ] A05-P3 Mass-dependent physics and accurate aim preview; revisit unresolved fling feel, compare cosmetic spin and optional true planar rotation in isolated trials if warranted.
 - [ ] A05-P4 Optional timed partials with core expiry and visual progress.
 - [ ] A05-P5 Starter mixed recipes, after minimum A02/A04 fixture and relevant balance review (5.1).
