@@ -4,12 +4,12 @@ function checks(createSession,assert){
  const a=createSession({seed:7}),b=createSession({seed:7});for(let i=0;i<600;i++){a.tick();b.tick();}assert(JSON.stringify(a.snapshot())===JSON.stringify(b.snapshot()),"determinism");
  const s=createSession({config:{quotaCount:0}});s.items=[];const p=[s.spawn(40,100,"Fe"),s.spawn(140,100,"Fe"),s.spawn(240,100,"Fe")],block=s.spawn(90,100,"Cu");assert(!s.merge(p.map(x=>x.id)).ok,"blocker");block.y=160;assert(s.merge(p.map(x=>x.id)).ok,"merge");const out=s.items.find(x=>x.tier===2);assert(s.route(out.id,"cargo",0).ok,"cargo");s.end("test");assert(s.payout===9&&s.cargo.every(x=>!x),"automatic sale");s.end("again");assert(s.payout===9,"idempotence");
  const f=createSession({mode:"fling",config:{spawnEvery:1000,attackMin:1000,attackMax:1000}});f.items=[];f.nextSpawn=1000;
- const x=f.spawn(40,100,"Fe"),y=f.spawn(105,100,"Fe"),z=f.spawn(190,100,"Fe");
+ const x=f.spawn(40,100,"Fe"),y=f.spawn(105,100,"Fe"),z=f.spawn(145,100,"Fe");
  assert(f.shotPreview(-100,0).vx===520&&f.shotPreview(100,0).vx===-520,"pull direction reverses launch");
  assert(f.shotPreview(0,0)===null&&f.shotPreview(-20,0).power<f.shotPreview(-100,0).power,"preview shares launch power and threshold");
  assert(f.fling(x.id,-100,0).ok&&x.vx===520&&x.shotActive,"strong reversed fling");
  for(let i=0;i<60&&f.items.length===3;i++)f.tick();
- const pair=f.items.find(p=>p.units===2);assert(pair&&f.items.length===2&&pair.vx>400,"compact pair preserves launch velocity");
+ const pair=f.items.find(p=>p.units===2);assert(pair&&f.items.length===2&&pair.vx>0&&pair.vx<260,"compact pair loses movement energy");
  assert(!f.route(pair.id,"cargo",0).ok,"partial pair cannot be sold");
  for(let i=0;i<60&&f.items.length>1;i++)f.tick();
  assert(f.items.length===1&&f.items[0].tier===2&&f.items[0].units===1&&f.items[0].vx>0,"one fling hits third and refines while moving");
@@ -19,9 +19,30 @@ function checks(createSession,assert){
  assert(g.items.length===2&&g.items.reduce((n,p)=>n+p.units*3**(p.tier-1),0)===4,"pair collision conserves all four units");
  const h=createSession({mode:"fling"});h.items=[];
  const shotIron=h.spawn(100,100,"Fe"),copper=h.spawn(120,100,"Cu");h.contacts();assert(h.items.length===2,"passive incompatible contacts are safe");
- shotIron.x=100;copper.x=120;assert(h.fling(shotIron.id,-50,0).ok,"launch");h.contacts();assert(h.items.length===0&&h.stats.destroyed===2,"active incompatible collision destroys both");
+ shotIron.x=100;copper.x=120;assert(h.fling(shotIron.id,-50,0).ok,"launch");h.contacts();assert(h.items.length===2&&h.stats.destroyed===0&&h.stats.failedContacts===1&&h.items.every(p=>!p.shotActive),"wrong singles bounce intact");
  const passive=createSession({mode:"fling"});passive.items=[];passive.spawn(100,100,"Fe");passive.spawn(120,100,"Fe");passive.contacts();assert(passive.items.length===2,"passive matching contacts do not merge");
- const wrongTier=createSession({mode:"fling"});wrongTier.items=[];const first=wrongTier.spawn(100,100,"Fe"),second=wrongTier.spawn(120,100,"Fe");second.tier=2;wrongTier.fling(first.id,-50,0);wrongTier.contacts();assert(wrongTier.items.length===0,"different tier is incompatible");
+ const wrongTier=createSession({mode:"fling"});wrongTier.items=[];const first=wrongTier.spawn(100,100,"Fe"),second=wrongTier.spawn(120,100,"Fe");second.tier=2;wrongTier.fling(first.id,-50,0);wrongTier.contacts();assert(wrongTier.items.length===2&&wrongTier.stats.failedContacts===1&&wrongTier.items.every(p=>!p.shotActive),"different tier bounces intact");
+ // Heavy target fixture: copper has an artificial engine-like mass for this test only.
+ const heavy=createSession({mode:"fling",config:{initialCount:0,materialMass:{Fe:1,Cu:12,C:1,Fuel:1}}});
+ const light=heavy.spawn(100,100,"Fe"),target=heavy.spawn(120,100,"Cu");
+ heavy.fling(light.id,-50,0);heavy.contacts();
+ assert(light.vx<0&&target.vx>0&&target.vx<50,"light ore rebounds while heavy target barely moves");
+ const scatter=createSession({mode:"fling",config:{initialCount:0,maxFieldItems:2}});
+ const one=scatter.spawn(100,100,"Fe"),two=scatter.spawn(120,100,"Fe");
+ scatter.fling(one.id,-50,0);scatter.contacts();
+ const cluster=scatter.items.find(p=>p.units===2);cluster.x=100;cluster.y=100;
+ const wrong=scatter.spawn(120,100,"Cu");scatter.fling(cluster.id,-50,0);
+ scatter.contacts();
+ assert(scatter.items.length===3&&scatter.items.filter(p=>p.family==="Fe").length===2&&scatter.items.every(p=>p.units===1&&!p.shotActive),"failed pair releases all three as passive singles");
+ assert(scatter.stats.scattered===3&&scatter.stats.destroyed===0&&!scatter.dropOre(),"scatter may exceed intake cap without deletion");
+ assert(new Set(scatter.items.map(p=>p.id)).size===3&&scatter.items.every(p=>p.x>=p.r&&p.x<=scatter.cfg.width-p.r&&p.y>=p.r&&p.y<scatter.cfg.height-p.r),"scatter unique and in bounds");
+ assert(scatter.items.every((p,i)=>scatter.items.slice(i+1).every(q=>!rockContact(p,q))),"scatter starts with no overlaps");
+ const count=scatter.items.length;scatter.contacts();assert(scatter.items.length===count,"secondary passive contact cannot chain");
+ const pairs=createSession({mode:"fling",config:{initialCount:0}});
+ const left=pairs.spawn(100,100,"Fe"),right=pairs.spawn(120,100,"Cu");
+ for(const p of [left,right]){p.units=2;p.r=pairs.cfg.radius*1.22;}
+ pairs.fling(left.id,-50,0);pairs.contacts();
+ assert(pairs.items.length===4&&pairs.items.every(p=>p.units===1&&!p.shotActive)&&pairs.stats.scattered===4,"two wrong pairs scatter all four");
  const wall=createSession({mode:"fling"});wall.items=[];const nearWall=wall.spawn(15,100,"Fe");wall.fling(nearWall.id,100,0);wall.move(.02);assert(!nearWall.shotActive,"wall bounce ends shot eligibility");
  for(const mode of ["line","fling"]){const d=createSession({mode,config:{attackMin:1000,attackMax:1000,energyDrain:0}});assert(d.items.length===3,"gentle initial density");for(let i=0;i<7200;i++){d.tick();assert(d.items.length<=d.cfg.maxFieldItems,"bounded mining density");}}
  // Physics and drawing share the exact normalized convex outlines.
