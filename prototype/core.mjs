@@ -14,9 +14,9 @@ function segmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;const 
 
 // Convex, normalized mineral outlines. The adapter draws these same vertices.
 const ROCK_SHAPES={
- Fe:[[-1,-.15],[-.65,-.8],[.12,-1],[.8,-.64],[1,.15],[.5,.87],[-.24,1],[-.9,.55]],
+ Fe:[[-1,-.55],[-.65,-1],[.65,-1],[1,-.55],[1,.6],[.55,1],[-.65,1],[-1,.5]],
  Cu:[[-1,-.2],[-.52,-.9],[.16,-1],[.9,-.6],[1,.18],[.48,1],[-.48,.88],[-.89,.48]],
- C:[[-1,.05],[-.72,-.75],[-.08,-1],[.64,-.83],[1,-.18],[.78,.6],[.14,1],[-.65,.73]],
+ C:[[-1,.15],[-.55,-.5],[.55,-1],[1,-.25],[0,1]],
  Fuel:[[-.65,-1],[.65,-1],[1,-.55],[1,.55],[.65,1],[-.65,1],[-1,.55],[-1,-.55]]
 };
 function rockPieces(item){
@@ -256,6 +256,14 @@ class Session {
   if(!scattered){this.bounce(p,q,hit);p.shotActive=q.shotActive=false;}
   this.stats.failedContacts++;
   this.emit("failedContact",{x,y,scattered,units:p.units+q.units});
+ }
+ // Nonmutating indication of existing fling policy, not a trajectory forecast.
+ // Scatter can be blocked by placement at actual contact.
+ contactPreview(sourceId,targetId){
+  if(this.mode!=="fling"||this.status!=="running"||sourceId===targetId)return null;
+  const a=this.get(sourceId),b=this.get(targetId);if(!a||!b)return null;
+  if(this.policy.canJoin(a,b,this.cfg.prices.length))return a.units+b.units===2?"partial":"complete";
+  return a.units>1||b.units>1?"scatter":"bounce";
  }
  contacts(){
   const a=this.items;
