@@ -76,3 +76,7 @@ Exact package names, engine, language, dependency injection library, rendering A
 ### Quota and floor boundaries
 
 Quota acceptance, aperture geometry, floor retention, wrong-delivery counting, closure and run termination are deterministic simulation rules, not UI drop targets. Each accepted or rejected chute delivery removes exactly one physical body from the processing area; quota items never enter commercial cargo. Keep requirements and fines in session configuration, expose progress and geometry in snapshots, publish delivery events, and calculate net settlement from gross cargo sale minus fines exactly once. Future sector eligibility and entry costs should be separate from in-run quota settlement and validated before departure. Keep these rules independent of rendering and interaction mode.
+
+### Expedition pacing and intake boundary
+
+Difficulty profiles configure the same portable session (initial count, arrival interval, field capacity, reactor drain and event timing); the UI selects a profile, not separate gameplay rules. Scheduled drops choose a seeded unoccupied position in the in-field intake area, never create overlapping items, and skip delivery if all positions or field capacity are occupied. Logical items exist at valid positions at delivery; arrival animation is cosmetic. Snapshot exposes intake geometry, timing and drop timestamps. Align visible boundaries with core radius-aware wall constraints, including after collision separation; the intake area's inner edge is only a visual guide. No UI-dependent spawn or bounce rules.
