@@ -32,6 +32,15 @@ jobs:
           name: space-match-playable
           path: dist/space-match.html
           if-no-files-found: error
+      - name: Prepare site root
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          mkdir -p site
+          cp dist/space-match.html site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: site
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: prototype
@@ -39,6 +48,7 @@ jobs:
     permissions:
       contents: read
       pages: write
+      actions: read
       id-token: write
     concurrency:
       group: github-pages
@@ -48,17 +58,23 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/configure-pages@v5
-      - uses: actions/download-artifact@v4
-        with:
-          name: space-match-playable
-          path: dist
-      - name: Prepare site root
+      - name: Verify Pages artifact is visible
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p site
-          cp dist/space-match.html site/index.html
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
+          for attempt in {1..10}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.artifacts[] | select(.name == "github-pages" and .expired == false) | .id' | grep -Eq '^[0-9]+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+; then
+              echo "Pages artifact is visible"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Pages artifact was not visible after retries"
+          exit 1
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
