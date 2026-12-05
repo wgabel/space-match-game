@@ -17,14 +17,14 @@ Build small playable increments; update these documents when decisions change. E
 
 - [ ] 1.1 Model material family, tier, ID and validated definitions; implement seeded, timed mining intake.
 - [ ] 1.2 Implement logical movement and expiry in the core; render moving objects through adapter. Expose spawn rate and transit time as tuning parameters.
-- [ ] 1.3 Add tap selection/deselection and matching feedback; handle selected items expiring safely.
-- [ ] 1.4 Implement exactly-three matching family/tier merge; produce one next-tier item, cap at four tiers. Test mismatch, stale IDs, duplication and maximum tier.
-- [ ] 1.5 Playtest moving-item readability, density and merge satisfaction; refine interaction before adding systems.
+- [ ] 1.3 Implement replaceable gesture controller, line selection and feedback, tap-to-nudge, cancellation/backtracking and expiry handling per [INTERACTION_DESIGN.md](INTERACTION_DESIGN.md).
+- [ ] 1.4 Implement authoritative connection obstruction checks and exactly-three matching family/tier merge; produce one next-tier item, cap at four tiers. Test blockers, motion, mismatch, stale IDs, duplication and maximum tier.
+- [ ] 1.5 Playtest moving-item readability, density and merge satisfaction; refine obstruction, nudging, gesture thresholds and commit policy before adding systems.
 
 ## Phase 2 — Reactor and survival
 
 - [ ] 2.1 Implement reactor capacity, continuous energy drain, mining/refinery power dependency and low-energy feedback.
-- [ ] 2.2 Route carbon to reactor; support raw and higher-tier fuel, energy limits and configurable efficiencies.
+- [ ] 2.2 Implement distinct routing-line gesture and rapid accepted-delivery feedback; route carbon to reactor, support raw and higher-tier fuel, energy limits and configurable efficiencies.
 - [ ] 2.3 Implement small operational reserve and retrieval. Prevent unavoidable early starvation from random spawn droughts.
 - [ ] 2.4 Implement reactor depletion, unavailable processing, optional recovery window and terminal failure when no recovery is possible.
 - [ ] 2.5 Balance mining rates and fuel costs; verify that survival competes with merging rather than becoming impossible or automatic.
