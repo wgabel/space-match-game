@@ -24,13 +24,13 @@ Alternative under evaluation: select and fling minerals toward matching minerals
 
 ## 3. Materials and transformation
 
-Merge exactly three items of the same family and tier into one item of the next tier. The output remains available in the processing area. Merging increases sale value and compresses three cargo-equivalent units into one. No direct merging inside storage. Highest-tier items cannot be merged further until new tiers are introduced.
+Merge exactly three items of the same family and tier into one item of the next tier. The output remains available in the processing area. Merging compresses three cargo-equivalent units into one; sale value may increase, stay equal or decrease relative to the combined ingredients, depending on the recipe and operational benefit. No direct merging inside storage. Highest-tier items cannot be merged further until new tiers are introduced.
 
-Suggested progression: raw ore → concentrate → refined mineral → high-grade material. Each family retains recognizable color, shape and tier indicators. Mixed-material crafting is separate from identical-material merging; dedicated machines turn recipes into functional fuel or equipment.
+Refined direction: two or three ore forms per family, then further progression through mixed-material recipes. Forms visibly transform (rock to ingot or pellet) while retaining family identity. Refinement, mixed fabrication and restoration occur directly on the belt using the common interaction. Do not require dedicated crafting machines initially. See [ORE_SYSTEM.md](ORE_SYSTEM.md).
 
 Initial families: iron (structure, repairs), copper (electrical components), carbon (fuel, composites). Later: silicon (electronics, automation), energetic crystals (advanced fuel and technology). Aim for at least two meaningful uses for every family. Metals, crystals and manufactured items should be visually distinct. Fictional refining and fuel recipes are gameplay abstractions, not chemistry.
 
-Illustrative sale prices per item: T1 2, T2 9, T3 40, T4 180, T5 800 credits. T3 represents nine raw items; T5 represents 81. Use four tiers in the prototype; a fifth is optional. These values are not balanced commitments.
+Illustrative sale prices per item: T1 2, T2 9, T3 40, T4 180, T5 800 credits. T3 represents nine raw items; T5 represents 81. The existing experimental prototype uses four tiers; the revised ore design uses two or three. These legacy example values are not balanced commitments; use recipe-specific prices rather than a universal multiplier.
 
 ## 4. Energy and machinery
 
@@ -38,7 +38,7 @@ The main reactor powers mining and the refinery. It drains energy over time; add
 
 Starting design: mining laser supplies raw materials; refinery enables merging; reactor consumes carbon-based fuel; storage and cargo handle routing. Carbon can be consumed in an emergency at low efficiency; refined fuel provides better return per raw input, balanced against time and processing energy. Example energy values: raw carbon 5, refined carbon 20, fuel pellet 80, crystal energy cell 300, advanced reactor cell 1200. Tier mapping, recipe counts and actual costs are provisional.
 
-Later machines: smelter, assembler, recycler, cooling system, auto-sorter, auto-merger. Allow selective shutdown to prioritize critical systems. Example recipes to test: carbon + copper → fuel pellet; copper + silicon → circuit board; iron + circuit board → repair kit; crystal + circuit board → energy cell. Define exact input tiers and counts before implementation.
+Potential later extensions only if playtesting justifies added complexity: smelter, assembler, recycler, cooling system, auto-sorter, auto-merger. No new dedicated crafting machines in the initial loop; existing reactor, repair and cargo routes remain. Existing processor is an experimental baseline, to be replaced by validated direct-contact crafting later. Selective shutdown is deferred with additional machinery. Example recipes to test: carbon + copper → fuel pellet; copper + silicon → circuit board; iron + circuit board → repair kit; crystal + circuit board → energy cell. Define exact input tiers and counts before implementation.
 
 A depleted reactor stops mining and processing. If the player has no usable fuel or recovery path, the expedition ends. An emergency battery/recovery window is a proposed fairness mechanism, not a way to continue indefinitely. Individual machine starvation should disable that machine rather than necessarily end the run. Critical resource scarcity must be visible and understandable; prevent unavoidable early failures caused solely by random spawn droughts.
 
@@ -128,3 +128,7 @@ See [ITEM_CATALOG.md](ITEM_CATALOG.md) for proposed sector family counts, common
 ## Equipment-driven abilities and navigation
 
 See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md) for active/passive abilities, persistent recovered equipment, pre-run loadouts, the in-run skill bar, station purchases and a connected sector map. Equipped abilities modify existing refinery systems, not introduce direct combat or piloting. Equipment recovery is distinct from automatic commercial sales. Map travel, station commerce and loadout changes occur strictly between expeditions. Specific slot budgets, effect parameters and route costs are provisional.
+
+## Visual learning and intuitive interaction
+
+See [ORE_SYSTEM.md](ORE_SYSTEM.md) for user-confirmed A03 principles and proposed starter catalog. All systems should teach through consistent visual affordances, contextual ingredient/output previews and immediate feedback; avoid required extensive text or memorization. Different physical behavior uses shared rules and configurable parameters, not special material-specific damage resistance. Existing prototype remains playable until validated replacement.
