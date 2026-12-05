@@ -1,13 +1,17 @@
-name: Prototype checks
+name: Prototype checks and Pages
 on:
   pull_request:
     paths:
       - 'prototype/**'
+      - '!prototype/**/*.md'
+      - '!prototype/*.md'
       - '.github/workflows/prototype.yml'
   push:
     branches: [main]
     paths:
       - 'prototype/**'
+      - '!prototype/**/*.md'
+      - '!prototype/*.md'
       - '.github/workflows/prototype.yml'
   workflow_dispatch:
 permissions:
@@ -27,3 +31,34 @@ jobs:
         with:
           name: space-match-playable
           path: dist/space-match.html
+          if-no-files-found: error
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: prototype
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: space-match-playable
+          path: dist
+      - name: Prepare site root
+        run: |
+          mkdir -p site
+          cp dist/space-match.html site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
