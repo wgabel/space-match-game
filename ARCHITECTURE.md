@@ -1,0 +1,60 @@
+# Architecture and engineering principles
+
+Status: required baseline. Read alongside [GAME_DESIGN.md](GAME_DESIGN.md) and [ROADMAP.md](ROADMAP.md) before implementation.
+
+## 1. Code-first and portability
+
+The game is a headless, deterministic simulation first. A UI or game engine is an adapter to that simulation, not the owner of the game. A complete expedition must be executable without rendering, engine initialization, a window or device input.
+
+Switching UI or game engine must not require rewriting rules, entities, economy, progression, recipes, commands, persistence format or simulation tests. The replacement will still need its own rendering, input, audio and platform integration; portability does not imply zero adapter work. Prefer a core language/runtime supported by likely target engines. Select the stack only after verifying that shared core code can be consumed by them.
+
+## 2. Dependency direction
+
+- Domain: material identities, recipes, inventory/location rules, reactor and machine rules, economy, run state, invariants. No dependencies on engine/UI/application/infrastructure.
+- Application / simulation: commands, game session orchestration, deterministic ticking, lifecycle and query/snapshot contracts. Depends on domain; no engine dependency.
+- Ports: narrow interfaces at boundaries for persistence, platform services, presentation and any external infrastructure; define contracts at the layer that needs them.
+- Infrastructure: persistence and configuration loading, platform integration; implements ports.
+- Presentation / engine adapters: render snapshots, map input to commands, animate domain events and play audio. Own screen layout, visual assets and presentation state only. Depend on application contracts.
+- Composition root: configure dependencies, construct sessions, select adapters. This is the only layer that knows concrete implementations across boundaries.
+- Headless host: CLI or test harness that uses the same application API without rendering.
+
+No engine-specific types, scene references, engine clocks, physics callbacks, UI components or asset objects may cross into the domain or simulation. If a replacement engine requires a language boundary, use a small documented bridge/serialization contract rather than duplicating gameplay. Logical positions and gameplay collision/expiry use portable representations; pixels and cosmetic animations belong to adapters.
+
+## 3. Simulation contract
+
+Use an explicit simulation clock and fixed logical tick or deterministic step API. Rendering frame rate, input polling and visual interpolation must not change rules. Supply a seeded random source for mining and events; define event ordering and rounding where needed. Process commands at a documented tick boundary. A run started with identical config, seed and command sequence must reproduce the same logical outcome.
+
+Example commands: StartExpedition, SelectMaterial, MergeMaterials, RouteMaterial, RetrieveCargo, ToggleMachine, Extract, Restart. Commands validate authoritative state, return a documented result and do not let the UI mutate state. Selection can be presentation-local unless it affects authoritative rules; the merge command always validates IDs, matching family/tier, availability and required power.
+
+Expose read-only snapshots and stable IDs for presentation and queries, and domain/application events (e.g. MaterialMerged, ReactorLow, CargoChanged, RunEnded) for feedback. Events are outputs, not UI callbacks that control gameplay. A visual animation may be skipped or replaced without affecting outcomes.
+
+## 4. Data and persistence
+
+Represent material families, tiers, prices, recipes, fuel values, capacities, ship parameters and machine costs as validated, engine-neutral configuration. Start with simple formats and versioned save DTOs separate from live objects. Never serialize scene graphs as authoritative game state. Keep stable IDs, config version, run seed and simulation state as needed for reproducibility. Put save/load I/O behind a port. Use explicit ownership/location transitions: each material exists in one place, merge consumes exactly three and creates one, settlement pays at most once.
+
+## 5. Code practices and patterns
+
+Follow SOLID, separation of concerns, encapsulation, dependency inversion, composition over inheritance, DRY where behavior is genuinely shared, KISS and YAGNI. Prefer small cohesive modules, meaningful names, explicit contracts, immutable value types where suitable, and pure functions for calculations. Avoid global mutable state, service locators and hidden dependencies. Use constructor injection or explicit dependency passing; a DI container is optional.
+
+Use established patterns when they solve a real problem:
+- Factory: create sessions, materials and machines with validated definitions and dependencies; centralize creation rules, not every trivial allocation.
+- Strategy: interchangeable spawn, pricing, fuel, extraction or machine policies when multiple implementations are needed.
+- State machine: expedition lifecycle (ready, running, recovery, extracted/failed, settled), enforce legal transitions.
+- Adapter / ports: replace UI, engine, audio, input and persistence without domain changes.
+- Command: validated player actions; deterministic replay and headless control.
+- Observer / domain events: decouple feedback and metrics from core rules; avoid unbounded global event buses.
+- Repository or storage port: only if actual persistence/query needs justify it.
+- Composition root: explicit wiring and lifetime management.
+
+Do not add abstract factories, inheritance hierarchies, generic managers, interfaces or pattern layers solely for theoretical future requirements. Introduce extension points at genuine change boundaries. Comments explain contracts, invariants and reasons rather than restating code. Handle invalid commands and failures explicitly. Keep public API surface small and documented.
+
+## 6. Verification and portability gate
+
+- Unit tests cover merges, resource ownership, capacity, reactor/fuel, expiry, run lifecycle and settlement.
+- Deterministic integration test runs a full expedition using a fixed seed and scripted commands without an engine.
+- Test invalid commands and reproducibility. UI tests cover adapters and interaction, not duplicated domain rules.
+- A minimal headless host and first graphical adapter must share the same simulation package. Demonstrate a second simple presentation (e.g. console/text or debug renderer) before investing in elaborate graphics.
+- CI builds/tests the portable core independently; graphical build is a separate step. Keep checks focused and documentation-only changes inexpensive.
+- Acceptance: removing the graphical adapter does not break headless builds/tests; identical scripted commands through adapters yield equivalent logical state; replacing presentation code requires no changes to domain rules.
+
+Exact package names, engine, language, dependency injection library, rendering API and platform are intentionally undecided. Select and document them in Phase 0. Do not select an engine that forces gameplay rules into scenes or engine callbacks.
