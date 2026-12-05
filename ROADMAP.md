@@ -96,3 +96,7 @@ Phase 0.2: select an engine-independent stack and first target adapter. Do not s
 - [ ] 1.6a Verify reduced ore density in both modes and stronger momentum-preserving compact fling clusters on touch; player feedback favored fling satisfaction. Core regression tests cover single-launch triple merges, unit conservation, routing restrictions and density. Compare the revised prototype before selecting a final interaction mode.
 
 - [ ] 1.6b Playtest reversed aiming with shared strength preview, explicit tap routing and destructive incompatible active collisions; confirm passive contacts are safe and random fling spam no longer dominates. Tune shot threshold, power and ore density from feedback.
+
+- [ ] 1.6c Playtest physical quota chute and floor accumulation in both modes. Tune opening width, delivery targets, violations, intake congestion and run-end fines; verify fair opportunities for required deliveries.
+- [ ] 4.5 Define between-run expedition access rules and material entry costs with engine requirements; distinguish retained travel resources from commercial cargo sold automatically.
+- [ ] 6.10 Configure sector-specific company quota, entry resource costs, engine capability requirements and penalties; balance increased difficulty against potential earnings.

@@ -2,7 +2,7 @@ import {createSession} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
  const a=createSession({seed:7}),b=createSession({seed:7});for(let i=0;i<600;i++){a.tick();b.tick();}assert(JSON.stringify(a.snapshot())===JSON.stringify(b.snapshot()),"determinism");
- const s=createSession();s.items=[];const p=[s.spawn(40,100,"Fe"),s.spawn(140,100,"Fe"),s.spawn(240,100,"Fe")],block=s.spawn(90,100,"Cu");assert(!s.merge(p.map(x=>x.id)).ok,"blocker");block.y=160;assert(s.merge(p.map(x=>x.id)).ok,"merge");const out=s.items.find(x=>x.tier===2);assert(s.route(out.id,"cargo",0).ok,"cargo");s.end("test");assert(s.payout===9&&s.cargo.every(x=>!x),"automatic sale");s.end("again");assert(s.payout===9,"idempotence");
+ const s=createSession({config:{quotaCount:0}});s.items=[];const p=[s.spawn(40,100,"Fe"),s.spawn(140,100,"Fe"),s.spawn(240,100,"Fe")],block=s.spawn(90,100,"Cu");assert(!s.merge(p.map(x=>x.id)).ok,"blocker");block.y=160;assert(s.merge(p.map(x=>x.id)).ok,"merge");const out=s.items.find(x=>x.tier===2);assert(s.route(out.id,"cargo",0).ok,"cargo");s.end("test");assert(s.payout===9&&s.cargo.every(x=>!x),"automatic sale");s.end("again");assert(s.payout===9,"idempotence");
  const f=createSession({mode:"fling",config:{spawnEvery:1000,attackMin:1000,attackMax:1000}});f.items=[];f.nextSpawn=1000;
  const x=f.spawn(40,100,"Fe"),y=f.spawn(105,100,"Fe"),z=f.spawn(190,100,"Fe");
  assert(f.shotPreview(-100,0).vx===520&&f.shotPreview(100,0).vx===-520,"pull direction reverses launch");
@@ -24,6 +24,34 @@ function checks(createSession,assert){
  const wrongTier=createSession({mode:"fling"});wrongTier.items=[];const first=wrongTier.spawn(100,100,"Fe"),second=wrongTier.spawn(120,100,"Fe");second.tier=2;wrongTier.fling(first.id,-50,0);wrongTier.contacts();assert(wrongTier.items.length===0,"different tier is incompatible");
  const wall=createSession({mode:"fling"});wall.items=[];const nearWall=wall.spawn(15,100,"Fe");wall.fling(nearWall.id,100,0);wall.move(.02);assert(!nearWall.shotActive,"wall bounce ends shot eligibility");
  for(const mode of ["line","fling"]){const d=createSession({mode,config:{attackMin:1000,attackMax:1000,energyDrain:0}});assert(d.items.length===9,"lower initial density");for(let i=0;i<7200;i++){d.tick();assert(d.items.length<=d.cfg.maxFieldItems,"bounded mining density");}}
+ // Physical deliveries are independent of gesture mode and commercial cargo.
+ for(const mode of ["line","fling"]){
+  const quotaRun=createSession({mode,config:{quotaCount:1,initialCount:0}});
+  const floorY=quotaRun.cfg.height-quotaRun.cfg.radius;
+  const blocked=quotaRun.spawn(60,floorY+8,"Fe");
+  const delivered=quotaRun.spawn(180,floorY,"Fe");
+  quotaRun.resolveFloor();
+  assert(quotaRun.get(blocked.id)&&blocked.y===floorY,"solid floor retains items");
+  assert(!quotaRun.get(delivered.id)&&quotaRun.quota.delivered===1&&!quotaRun.snapshot().quota.open,"correct delivery consumes item and closes chute");
+  const extra=quotaRun.spawn(180,floorY+8,"Cu");quotaRun.resolveFloor();
+  assert(quotaRun.get(extra.id)&&quotaRun.quota.wrong===0,"closed chute protects other items");
+  quotaRun.end("test");assert(quotaRun.penalty===0&&quotaRun.payout===0,"completed quota no fine");
+ }
+ const violation=createSession({config:{initialCount:0}});
+ const valuable=violation.spawn(40,100,"Fe");valuable.tier=2;violation.route(valuable.id,"cargo",0);
+ const wrongTierItem=violation.spawn(180,violation.cfg.height-14,"Fe");wrongTierItem.tier=2;violation.resolveFloor();
+ assert(violation.quota.wrong===1&&violation.quota.delivered===0,"wrong tier incurs a strike");
+ const partial=violation.spawn(180,violation.cfg.height-17,"Fe");partial.units=2;partial.r=17;violation.resolveFloor();
+ assert(violation.quota.wrong===2&&violation.status==="running","partial merge is not a valid delivery");
+ violation.spawn(180,violation.cfg.height-14,"Cu");violation.resolveFloor();
+ assert(violation.status==="ended"&&violation.reason==="Company quota violations","third wrong delivery ends expedition");
+ assert(violation.grossSale===9&&violation.penalty===24&&violation.payout===-15,"gross cargo sale minus wrong and missing fines");
+ violation.end("again");assert(violation.payout===-15,"quota settlement exactly once");
+ const edge=createSession({config:{initialCount:0}});
+ const tooFar=edge.spawn(150,edge.cfg.height-14,"Fe");edge.resolveFloor();
+ assert(edge.get(tooFar.id)&&edge.quota.delivered===0,"item must fit inside narrow opening");
+ const physical=edge.spawn(180,edge.cfg.height-15,"Fe");for(let i=0;i<20;i++)edge.tick();
+ assert(!edge.get(physical.id)&&edge.quota.delivered===1,"drifting into chute triggers physical delivery");
  const m=createSession();m.items=[];const c=m.spawn(40,40,"C"),cu=m.spawn(70,40,"Cu");assert(m.route(c.id,"processor").ok&&m.route(cu.id,"processor").ok,"craft");const fuel=m.items.find(x=>x.family==="Fuel");m.energy=10;assert(m.route(fuel.id,"reactor").ok&&m.energy===55,"fuel");m.breach=2;const iron=m.spawn(40,40,"Fe");assert(m.route(iron.id,"repair").ok&&m.breach===1,"repair");
 }
 checks(createSession,(v,msg)=>assert.ok(v,msg));

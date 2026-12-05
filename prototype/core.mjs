@@ -1,5 +1,5 @@
 // Portable deterministic simulation. No browser or engine imports.
-export const CFG={"width":360,"height":400,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
+export const CFG={"width":360,"height":392,"chuteWidth":64,"quotaFamily":"Fe","quotaTier":1,"quotaCount":3,"quotaWrongLimit":3,"quotaWrongFine":3,"quotaMissingFine":5,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
 class Random {constructor(seed){this.state=seed>>>0;} next(){this.state=(Math.imul(this.state,1664525)+1013904223)>>>0;return this.state/4294967296;}}
 
 function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
@@ -11,13 +11,13 @@ class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));retu
 class FlingPolicy {canJoin(a,b,maxTier){return a.family===b.family&&a.family!=="Fuel"&&a.tier===b.tier&&a.tier<maxTier&&distance(a,b)<=a.r+b.r;}}
 
 class Session {
- constructor({seed=42,mode="line",config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");this.cfg={...CFG,...config};this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.nextSpawn=0;this.nextAttack=this.attackDelay();this.nextId=1;this.status="running";this.payout=0;this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
+ constructor({seed=42,mode="line",config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");this.cfg={...CFG,...config};this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.nextSpawn=0;this.nextAttack=this.attackDelay();this.nextId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
  subscribe(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  emit(type,data={}){for(const fn of this.listeners)fn({type,...data});}
  attackDelay(){return this.cfg.attackMin+this.hazardRng.next()*(this.cfg.attackMax-this.cfg.attackMin);}
  spawn(x,y,family){const r=this.cfg.radius;const item={id:this.nextId++,family:family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)],tier:1,x:x??r+this.rng.next()*(this.cfg.width-2*r),y:y??-r,vx:0,vy:0,r,units:1,shotActive:false};this.items.push(item);return item;}
  get(id){return this.items.find(p=>p.id===id);}
- snapshot(){return {mode:this.mode,items:this.items.map(p=>({...p})),cargo:this.cargo.map(p=>p&&({...p})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,status:this.status,payout:this.payout,reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.cfg.prices[p.tier-1]:0),0),stats:{...this.stats}};}
+ snapshot(){return {mode:this.mode,items:this.items.map(p=>({...p})),cargo:this.cargo.map(p=>p&&({...p})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.cfg.prices[p.tier-1]:0),0),stats:{...this.stats}};}
  result(ok,reason=""){if(!ok)this.emit("rejected",{reason});return {ok,reason};}
  matching(items){return items.length===3&&new Set(items.map(p=>p.id)).size===3&&items.every(p=>p.family===items[0].family&&p.tier===items[0].tier&&p.tier<this.cfg.prices.length&&p.family!=="Fuel");}
  preview(ids){if(this.mode!=="line")return false;const a=ids.map(id=>this.get(id));if(!a.length||a.some(p=>!p)||new Set(ids).size!==ids.length||a.some(p=>p.family!==a[0].family||p.tier!==a[0].tier)||a[0].tier===this.cfg.prices.length||a[0].family==="Fuel")return false;return this.policy.canMerge(a,this.items);}
@@ -73,7 +73,38 @@ class Session {
  else return this.result(false,"Incompatible destination");
  this.emit("routed",{item:{...p},target,index:slot});return this.result(true);}
  returnToField(p){Object.assign(p,{x:this.cfg.width/2,y:this.cfg.height-30,vx:0,vy:0,shotActive:false});this.items.push(p);}
- end(reason){if(this.status!=="running")return;this.status="ended";this.reason=reason;this.payout=this.snapshot().value;this.cargo.fill(null);this.emit("ended",{reason,payout:this.payout});}
+ end(reason){
+  if(this.status!=="running")return;
+  this.status="ended";this.reason=reason;
+  this.grossSale=this.snapshot().value;
+  this.penalty=this.quota.wrong*this.cfg.quotaWrongFine+(this.quota.required-this.quota.delivered)*this.cfg.quotaMissingFine;
+  this.payout=this.grossSale-this.penalty;
+  this.cargo.fill(null);
+  this.emit("ended",{reason,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty});
+ }
+ // The aperture is a physical destination, not a drag-to-route slot.
+ // A body must fit through the gap; the closed chute acts as solid floor.
+ resolveFloor(){
+  for(const p of [...this.items]){
+   if(this.status!=="running")break;
+   if(p.y+p.r<this.cfg.height)continue;
+   const left=(this.cfg.width-this.cfg.chuteWidth)/2,right=(this.cfg.width+this.cfg.chuteWidth)/2;
+   if(this.quota.delivered<this.quota.required&&p.x-p.r>=left&&p.x+p.r<=right){
+    this.remove(this.locate(p.id));
+    if(p.units===1&&p.family===this.quota.family&&p.tier===this.quota.tier){
+     this.quota.delivered++;
+     this.emit("quotaDelivered",{item:{...p},delivered:this.quota.delivered,required:this.quota.required});
+    }else{
+     this.quota.wrong++;
+     this.emit("quotaWrong",{item:{...p},wrong:this.quota.wrong,limit:this.quota.wrongLimit});
+     if(this.quota.wrong>=this.quota.wrongLimit)this.end("Company quota violations");
+    }
+   }else{
+    p.y=this.cfg.height-p.r;
+    if(p.vy+this.cfg.drift>=0){p.vy=0;p.shotActive=false;}
+   }
+  }
+ }
  contacts(){
   const a=this.items;
   for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){
@@ -100,10 +131,11 @@ class Session {
    if(p.y<-p.r){p.y=-p.r;p.vy=Math.abs(p.vy)*.5;p.shotActive=false;}
   }
   this.contacts();
+  this.resolveFloor();
  }
  tick(){if(this.status!=="running")return;const dt=this.cfg.dt;this.time+=dt;this.energy=Math.max(0,this.energy-this.cfg.energyDrain*dt);if(this.time>=this.nextAttack){this.breach+=2;this.hull=Math.max(0,this.hull-8);this.nextAttack=this.time+this.attackDelay();this.emit("attack",{breach:this.breach});}this.hull=Math.max(0,this.hull-this.breach*this.cfg.hullDrain*dt);if(this.energy<=0||this.hull<=0){this.end(this.energy<=0?"Reactor depleted":"Hull lost");return;}if(this.time>=this.nextSpawn){if(this.items.length<this.cfg.maxFieldItems)this.spawn();this.nextSpawn=this.time+this.cfg.spawnEvery;}
- for(let sub=0;sub<this.cfg.motionSubsteps;sub++)this.move(dt/this.cfg.motionSubsteps);
- for(const p of [...this.items])if(p.y>this.cfg.height+p.r){const loc=this.locate(p.id);if(loc){this.remove(loc);this.stats.expired+=p.units;}}}
+ for(let sub=0;sub<this.cfg.motionSubsteps&&this.status==="running";sub++)this.move(dt/this.cfg.motionSubsteps);
+ }
 }
 
 function createSession(options){return new Session(options);}

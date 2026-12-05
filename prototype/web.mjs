@@ -1,6 +1,6 @@
 import {createSession,CFG} from './core.mjs';
 const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d'),mode=document.querySelector('#mode'),help=document.querySelector('#help');
-const W=360,H=620,top=57;
+const W=360,H=620,top=65;
 const zones=[{target:'reactor',x:5,y:462,w:112,h:47},{target:'processor',x:124,y:462,w:112,h:47},{target:'repair',x:243,y:462,w:112,h:47},...Array.from({length:8},(_,index)=>({target:'cargo',index,x:6+(index%8)*44,y:535,w:40,h:35})),...Array.from({length:3},(_,index)=>({target:'reserve',index,x:123+index*44,y:579,w:40,h:34}))];
 const colors={Fe:'#a3b8cb',Cu:'#d49a68',C:'#707b89',Fuel:'#82dabb'};
 let game=null,frame=0,last=0,acc=0,feedback='',feedbackUntil=0,transfers=[],impacts=[];
@@ -55,7 +55,7 @@ canvas.addEventListener('pointermove',e=>{if(game)gestures.move(pos(e),e.pointer
 canvas.addEventListener('pointerup',e=>{if(game)gestures.up(pos(e),e.pointerId,game.snapshot());});
 canvas.addEventListener('pointercancel',()=>gestures.reset());
 canvas.addEventListener('lostpointercapture',()=>gestures.reset());
-function start(){game=createSession({mode:mode.value,seed:42});gestures.reset();gestures.selected=null;transfers=[];impacts=[];feedback='';acc=0;game.subscribe(e=>{if(e.type==='attack')feedback='PIRATE ATTACK — repair hull';else if(e.type==='rejected')feedback=e.reason;else if(e.type==='merged')feedback='MERGED';else if(e.type==='joined')feedback='2/3 — KEEP GOING';else if(e.type==='destroyed'){feedback='WRONG COLLISION — MINERALS LOST';impacts.push({x:e.x,y:e.y+top,at:performance.now()});}else return;feedbackUntil=performance.now()+1500;});help.textContent=mode.value==='line'?'Draw through 3 matching ores. Tap to nudge. Drag to machines or cargo.':'Pull back within the field to shoot. Drag to a machine or cargo slot to transfer. Wrong impacts destroy both.';}
+function start(){game=createSession({mode:mode.value,seed:42});gestures.reset();gestures.selected=null;transfers=[];impacts=[];feedback='';acc=0;game.subscribe(e=>{if(e.type==='attack')feedback='PIRATE ATTACK — repair hull';else if(e.type==='rejected')feedback=e.reason;else if(e.type==='merged')feedback='MERGED';else if(e.type==='joined')feedback='2/3 — KEEP GOING';else if(e.type==='quotaDelivered')feedback=e.delivered===e.required?'QUOTA COMPLETE — CHUTE CLOSED':'QUOTA DELIVERY ACCEPTED';else if(e.type==='quotaWrong')feedback='WRONG DELIVERY — COMPANY FINE';else if(e.type==='destroyed'){feedback='WRONG COLLISION — MINERALS LOST';impacts.push({x:e.x,y:e.y+top,at:performance.now()});}else return;feedbackUntil=performance.now()+1500;});help.textContent=mode.value==='line'?'Draw through 3 matching ores. Tap to nudge. Drag to machines or cargo.':'Pull back within the field to shoot. Drag to a machine or cargo slot to transfer. Wrong impacts destroy both.';help.textContent+=' Feed the quota chute; three wrong deliveries end the run.';}
 document.querySelector('#restart').onclick=start;
 function rect(x,y,w,h,fill,stroke){ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);}}
 function text(t,x,y,size=11,color='#dce6ee',align='left'){ctx.font=size+'px system-ui';ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(t,x,y);}
@@ -75,9 +75,12 @@ function ore(a,x,y,r=14,selected=false){
 }
 function line(points,color,dash=[]){if(points.length<2)return;ctx.beginPath();ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=3;ctx.moveTo(points[0].x,points[0].y);for(const p of points.slice(1))ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash([]);}
 function draw(now){rect(0,0,W,H,'#192128');if(!game){text('Choose a mode and press Start',180,280,16,'#dce6ee','center');return;}const s=game.snapshot();text('ENERGY '+Math.ceil(s.energy)+'%',7,14);text('HULL '+Math.ceil(s.hull)+'%',188,14);rect(7,20,165,8,'#374653');rect(7,20,165*s.energy/100,8,'#77c6a5');rect(188,20,165,8,'#374653');rect(188,20,165*s.hull/100,8,s.breach?'#e27164':'#77c6a5');text(s.breach?'PIRATES — repair demand: '+s.breach+' iron units':'MINING INTAKE  •  '+Math.floor(s.time)+'s',7,45,11,s.breach?'#ff9383':'#aab9c5');
- rect(5,top,350,400,'#202c35','#566a7a');ctx.save();ctx.beginPath();ctx.rect(5,top,350,400);ctx.clip();for(const a of s.items){ore(a,a.x,a.y+top,a.r,gestures.g?.ids.includes(a.id)||gestures.selected===a.id);}ctx.restore();
+ const q=s.quota; text('QUOTA '+q.family+' '+q.tier+'  '+q.delivered+'/'+q.required+'    ERRORS '+q.wrong+'/'+q.wrongLimit,7,58,11,q.open?'#e4c782':'#75e4b7');
+ const floor=top+CFG.height;
+ rect(5,top,350,CFG.height,'#202c35','#566a7a');ctx.save();ctx.beginPath();ctx.rect(5,top,350,CFG.height);ctx.clip();for(const a of s.items){ore(a,a.x,a.y+top,a.r,gestures.g?.ids.includes(a.id)||gestures.selected===a.id);}ctx.restore();
+ if(q.open){rect(5,floor-3,q.left-5,6,'#71818e');rect(q.right,floor-3,355-q.right,6,'#71818e');rect(q.left,floor-8,q.right-q.left,11,'#101820');rect(q.left,floor-8,3,11,'#e4c782');rect(q.right-3,floor-8,3,11,'#e4c782');text('▼ '+q.family+' '+q.tier,(q.left+q.right)/2,floor-12,10,'#e4c782','center');}else{rect(5,floor-3,350,6,'#71818e');text('QUOTA COMPLETE',180,floor-12,10,'#75e4b7','center');}
  for(const z of zones){const a=z.target==='cargo'||z.target==='reserve'?s[z.target][z.index]:null;rect(z.x,z.y,z.w,z.h,z.target==='repair'&&s.breach?'#603b38':'#30404c','#647788');if(a)ore(a,z.x+z.w/2,z.y+z.h/2,13);else if(z.target==='reactor') {text('REACTOR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text('C / Fuel',z.x+z.w/2,z.y+33,10,'#9cc9bb','center');}else if(z.target==='processor'){text('PROCESSOR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text(s.processor?'Needs '+(s.processor.family==='C'?'Cu':'C'):'C + Cu → Fuel',z.x+z.w/2,z.y+33,10,'#9cc9bb','center');}else if(z.target==='repair'){text('REPAIR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text(s.breach?'Fe · '+s.breach:'No damage',z.x+z.w/2,z.y+33,10,'#ecc6bd','center');}}
- text('CARGO '+s.cargo.filter(Boolean).length+'/'+s.cargo.length+'  ·  '+s.value+' credits',7,529);text('RESERVE',7,598);
+ text('CARGO '+s.cargo.filter(Boolean).length+'/'+s.cargo.length+'  ·  '+s.value+' credits  ·  Fines '+q.pendingFine,7,529);text('RESERVE',7,598);
  const g=gestures.g;
  if(g?.moved&&!g.tapTarget){
   const points=g.ids.map(id=>itemPos(id,s)).filter(Boolean);
@@ -93,7 +96,7 @@ function draw(now){rect(0,0,W,H,'#192128');if(!game){text('Choose a mode and pre
      const origin=points[0],speed=Math.hypot(shot.vx,shot.vy),length=35+shot.power*135;
      const end={x:origin.x+shot.vx/speed*length,y:origin.y+shot.vy/speed*length};
      const color=shot.power>.8?'#efb16b':'#75e4b7';
-     ctx.save();ctx.beginPath();ctx.rect(5,top,350,400);ctx.clip();
+     ctx.save();ctx.beginPath();ctx.rect(5,top,350,CFG.height);ctx.clip();
      line([origin,end],color,[6,4]);const angle=Math.atan2(shot.vy,shot.vx);
      line([{x:end.x-12*Math.cos(angle-.45),y:end.y-12*Math.sin(angle-.45)},end,{x:end.x-12*Math.cos(angle+.45),y:end.y-12*Math.sin(angle+.45)}],color);
      rect(origin.x-22,origin.y+22,44,5,'#121b23');rect(origin.x-22,origin.y+22,44*shot.power,5,color);
@@ -112,5 +115,5 @@ function draw(now){rect(0,0,W,H,'#192128');if(!game){text('Choose a mode and pre
 
  transfers=transfers.filter(t=>now-t.at<200);for(const t of transfers){const f=Math.max(0,Math.min(1,(now-t.at)/200));ctx.fillStyle='#8fd7ff';ctx.beginPath();ctx.arc(t.from.x+(t.to.x-t.from.x)*f,t.from.y+(t.to.y-t.from.y)*f,6,0,Math.PI*2);ctx.fill();}
  if(now<feedbackUntil&&feedback){rect(40,top+8,280,23,'#18212c');text(feedback,180,top+24,11,'#ffcaaa','center');}
- if(s.status==='ended'){rect(26,220,308,130,'#101820','#8d9fab');text('RUN ENDED',180,250,19,'#fff','center');text(s.reason,180,275,14,'#ffcaaa','center');text('Cargo sold: '+s.payout+' credits',180,302,16,'#8fe0bc','center');text('Press Start / restart to try again',180,329,11,'#bdc9d1','center');}}
+ if(s.status==='ended'){rect(18,204,324,174,'#101820','#8d9fab');text('RUN ENDED',180,230,19,'#fff','center');text(s.reason,180,252,13,'#ffcaaa','center');text('Company quota: '+q.delivered+'/'+q.required,180,274,12,'#e4c782','center');text('Cargo sold: '+s.grossSale+'  |  Fines: '+s.penalty,180,297,13,'#dce6ee','center');text('Net earnings: '+s.payout+' credits',180,323,16,s.payout<0?'#ffcaaa':'#8fe0bc','center');text('Press Start / restart to try again',180,350,11,'#bdc9d1','center');}}
 function loop(now){acc+=Math.min(.1,(now-(last||now))/1000);last=now;while(acc>=CFG.dt){if(game)game.tick();acc-=CFG.dt;}draw(now);requestAnimationFrame(loop);}requestAnimationFrame(loop);
