@@ -18,7 +18,7 @@ Use a 2D industrial control-panel view. Raw materials arrive from an off-screen 
 
 The processing area creates natural time pressure: resources eventually reach its end and are lost or recovered inefficiently. The player can select materials to merge, route them to machines, store them, recover them from storage, or discard/recycle them. Later options include controlling conveyor and mining speeds, with operating costs.
 
-Prototype touch interaction: tap three matching moving items; commit when the third valid item is selected. Provide clear highlights and deselection; expired items invalidate their selection safely. Drag materials to destinations or use an accessible tap-and-route alternative. Exact gesture, orientation, belt geometry and layout remain subject to playtesting. Prioritize readable shapes, large touch targets and low input friction.
+Primary interaction: draw a line connecting three matching moving items; other items can obstruct connections. Clear blockers by merging them or quickly tapping to nudge them a small distance in a seeded random direction. Draw a distinct routing line from an item to a machine or cargo destination; accepted items rapidly travel there. See [INTERACTION_DESIGN.md](INTERACTION_DESIGN.md) for initial gesture policies and replaceable interaction architecture. Exact gesture thresholds, orientation, belt geometry and layout remain subject to playtesting.
 
 ## 3. Materials and transformation
 
