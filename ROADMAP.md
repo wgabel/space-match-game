@@ -84,3 +84,7 @@ MVP gate: mining, merging, processing, fueling, random-event response and cargo 
 ## Next step
 
 Phase 0.2: select an engine-independent stack and first target adapter. Do not start engine-specific gameplay implementation. Treat later phases as candidate scope, subject to MVP playtesting.
+
+### Interaction playtest follow-up
+
+- [ ] 1.6a Verify reduced ore density in both modes and stronger momentum-preserving compact fling clusters on touch; player feedback favored fling satisfaction. Core regression tests cover single-launch triple merges, unit conservation, routing restrictions and density. Compare the revised prototype before selecting a final interaction mode.
