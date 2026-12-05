@@ -39,3 +39,7 @@ Start with a provisional 1% premium roll per successful scheduled intake drop, r
 ## 4. Next design decisions
 
 Agree on the shared basic pool, sector roster, family counts and mixed-recipe interaction first. Then define each family's visual identity (recognizable shape, palette, interior motif), refinement/restoration stages, launchability, collision geometry, compatibility, fuel/repair/recycling/sale uses, value, intake weights and role in quota requirements. Prefer explicit item definitions and weighted sector loot tables in portable core; avoid hardcoding rules in graphics. Use the existing item catalog and expedition progression roadmap slices (6.1, 6.6–6.10) rather than implementing a speculative generic framework now. Premium odds, economy and sector feasibility require human playtests. No gameplay changes are part of this draft.
+
+## 5. Equipment capabilities
+
+Functional recovered items and manufactured or purchased modules may grant active abilities or passive modifiers when installed before a run. Alien biological items such as a gland can be equipment, not merely sale commodities. See [EQUIPMENT_AND_PROGRESSION.md](EQUIPMENT_AND_PROGRESSION.md) for the proposed effect catalog, skill bar, loadout and station/space-map loop. Keep ability definitions separate from item appearance and restoration recipes; multiple equipment definitions may share parameterized effects. Premium equipment is optional, never a prerequisite for baseline survival.
