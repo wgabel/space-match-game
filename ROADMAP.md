@@ -68,6 +68,10 @@ MVP gate: mining, merging, processing, fueling, random-event response and cargo 
 - [ ] 6.4 Add ship types and operating-cost/capacity trade-offs; evaluate specialized cargo compartments only if useful.
 - [ ] 6.5 Expand the MVP event system with a small set of readable, solvable resource-based events; reject arbitrary failure and unrelated minigames.
 
+- [ ] 6.6 Generalize item definitions and intake sources when needed for ship salvage. Support restoration chains, item-specific prices, merge eligibility and scrap recipes without duplicating interaction logic.
+- [ ] 6.7 Prototype wreck-field salvage expeditions: machinery fragments, engine parts, electrical components and furnishings; restore parts through merging or recycle them for usable resources. Validate sustainable fuel and repair inputs.
+- [ ] 6.8 Introduce functional recovered equipment and between-run installation (e.g. engine efficiency or passive defense). Design limited recovery allocation versus automatic commercial cargo sale; test that recovered parts are never both sold and retained. No in-run upgrade menus or direct combat.
+
 ## Phase 7 — Automation
 
 - [ ] 7.1 Add optional automatic sorting and low-tier merging at an energy cost.
