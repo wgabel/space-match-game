@@ -1,0 +1,29 @@
+name: Prototype checks
+on:
+  pull_request:
+    paths:
+      - 'prototype/**'
+      - '.github/workflows/prototype.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'prototype/**'
+      - '.github/workflows/prototype.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prototype:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check prototype/core.mjs && node --check prototype/web.mjs
+      - run: node prototype/core.test.mjs
+      - run: node prototype/build.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: space-match-playable
+          path: dist/space-match.html
