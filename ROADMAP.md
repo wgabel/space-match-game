@@ -1,7 +1,9 @@
 # Space Match — Development Roadmap
 
 Design authority: [GAME_DESIGN.md](GAME_DESIGN.md). Mandatory engineering requirements: [ARCHITECTURE.md](ARCHITECTURE.md).
-Status: 2026-12-05. No game implementation yet.
+Status: experimental browser prototype under development. The final stack and architecture gates remain open.
+
+Prototype branch: [playtest instructions](prototype/README.md). Includes initial line/fling controls, headless simulation, reactor, basic fuel recipe, pirate damage, repairs and cargo settlement. This is a feasibility slice across phases 0–3; do not mark full slices complete until their acceptance criteria and playtests are met.
 
 Build small playable increments; update these documents when decisions change. Each slice must have explicit acceptance criteria. Keep checks focused and avoid infrastructure unrelated to the next milestone. All unchecked entries are planned.
 
