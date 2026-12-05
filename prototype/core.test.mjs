@@ -41,7 +41,7 @@ function checks(createSession,assert){
  const valuable=violation.spawn(40,100,"Fe");valuable.tier=2;violation.route(valuable.id,"cargo",0);
  const wrongTierItem=violation.spawn(180,violation.cfg.height-14,"Fe");wrongTierItem.tier=2;violation.resolveFloor();
  assert(violation.quota.wrong===1&&violation.quota.delivered===0,"wrong tier incurs a strike");
- const partial=violation.spawn(180,violation.cfg.height-18,"Fe");partial.units=2;partial.r=17;violation.resolveFloor();
+ const partial=violation.spawn(180,violation.cfg.height-17,"Fe");partial.units=2;partial.r=17;violation.resolveFloor();
  assert(violation.quota.wrong===2&&violation.status==="running","partial merge is not a valid delivery");
  violation.spawn(180,violation.cfg.height-14,"Cu");violation.resolveFloor();
  assert(violation.status==="ended"&&violation.reason==="Company quota violations","third wrong delivery ends expedition");
