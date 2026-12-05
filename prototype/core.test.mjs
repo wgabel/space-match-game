@@ -18,8 +18,8 @@ function checks(createSession,assert){
  g.items[0].x=140;g.items[1].x=160;g.contacts();
  assert(g.items.length===2&&g.items.reduce((n,p)=>n+p.units*3**(p.tier-1),0)===4,"pair collision conserves all four units");
  const h=createSession({mode:"fling"});h.items=[];
- const iron=h.spawn(100,100,"Fe"),copper=h.spawn(120,100,"Cu");h.contacts();assert(h.items.length===2,"passive incompatible contacts are safe");
- iron.x=100;copper.x=120;assert(h.fling(iron.id,-50,0).ok,"launch");h.contacts();assert(h.items.length===0&&h.stats.destroyed===2,"active incompatible collision destroys both");
+ const shotIron=h.spawn(100,100,"Fe"),copper=h.spawn(120,100,"Cu");h.contacts();assert(h.items.length===2,"passive incompatible contacts are safe");
+ shotIron.x=100;copper.x=120;assert(h.fling(shotIron.id,-50,0).ok,"launch");h.contacts();assert(h.items.length===0&&h.stats.destroyed===2,"active incompatible collision destroys both");
  const passive=createSession({mode:"fling"});passive.items=[];passive.spawn(100,100,"Fe");passive.spawn(120,100,"Fe");passive.contacts();assert(passive.items.length===2,"passive matching contacts do not merge");
  const wrongTier=createSession({mode:"fling"});wrongTier.items=[];const first=wrongTier.spawn(100,100,"Fe"),second=wrongTier.spawn(120,100,"Fe");second.tier=2;wrongTier.fling(first.id,-50,0);wrongTier.contacts();assert(wrongTier.items.length===0,"different tier is incompatible");
  const wall=createSession({mode:"fling"});wall.items=[];const nearWall=wall.spawn(15,100,"Fe");wall.fling(nearWall.id,100,0);wall.move(.02);assert(!nearWall.shotActive,"wall bounce ends shot eligibility");
