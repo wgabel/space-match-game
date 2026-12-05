@@ -1,8 +1,11 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {Script} from 'node:vm';
 const dir=new URL('./',import.meta.url);
 const read=name=>readFile(new URL(name,dir),'utf8');
-const core=(await read('core.mjs')).replace('export const CFG','const CFG').replace('export {createSession,LEVELS};','');
-const adapter=(await read('web.mjs')).replace("import {createSession,CFG} from './core.mjs';",'');
+const core=(await read('core.mjs')).replace('export const CFG','const CFG').replace('export {createSession,LEVELS,rockPieces,rockHit,rockContact};','');
+const adapter=(await read('web.mjs')).replace("import {createSession,CFG,rockPieces,rockHit} from './core.mjs';",'');
+// Validate the actual inline JavaScript, not only its source modules.
+new Script(core+'\n'+adapter,{filename:'space-match-inline.js'});
 const html=(await read('index.html')).replace('<script type="module" src="./web.mjs"></script>',()=>'<script type="module">\n'+core+'\n'+adapter+'\n</script>');
 const target=new URL('../dist/',dir);
 await mkdir(target,{recursive:true});
