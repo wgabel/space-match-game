@@ -115,3 +115,5 @@ P12: keep recipe clues in a fixed side rail and use visual-only feedback in Obli
 P12 layout correction: reserve squares occupy a compact vertical stack above the repair material icon and left of the hull gauge. Keep the repair material, closed-state marker and demand pips unobstructed; reserve drawing and touch targets share the same rectangles. No change to reserve capacity or gameplay.
 
 P17: tapping a rough rock damages it instead of selecting it. Strong active contact can also crack it; the final hit releases existing raw materials only if all output placements are legal. Pixel glints, cracks and debris convey state without gameplay text. Existing mineral drag/fling interactions are unchanged.
+
+P18: visually distinguish named ore deposits through matrix colors and mineral inclusions that identify exact contents. Preserve two-hit interaction and existing icons; Pyronite uses a dark-red palette. Optional settings help presents actual ore and manufacturing names. No gameplay text or popups.
