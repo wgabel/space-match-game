@@ -76,9 +76,10 @@ function drawPixelPart(ctx,part,poly,r,dx,dy){
  if(!image?.complete||!image.naturalWidth||!image.naturalHeight)return false;
  const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
  const w=(right-left)*r,h=(bottom-top)*r,scale=Math.min(w/image.naturalWidth,h/image.naturalHeight);
- const sw=image.naturalWidth*scale,sh=image.naturalHeight*scale;
+ const sw=Math.max(1,Math.round(image.naturalWidth*scale)),sh=Math.max(1,Math.round(image.naturalHeight*scale));
  ctx.imageSmoothingEnabled=false;
- ctx.drawImage(image,(left+right)*r/2-sw/2+dx,(top+bottom)*r/2-sh/2+dy,sw,sh);
+ // Rasterize sprite bounds onto the logical pixel grid before magnification.
+ ctx.drawImage(image,Math.round((left+right)*r/2-sw/2+dx),Math.round((top+bottom)*r/2-sh/2+dy),sw,sh);
  return true;
 }
 function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMotion=false,visualOnly=false}={}){
