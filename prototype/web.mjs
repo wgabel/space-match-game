@@ -29,7 +29,8 @@ const fieldOrder=s=>game.cfg.centerDrop?[...s.items].sort((a,b)=>a.y-b.y||a.id-b
 const inside=(p,z)=>p.x>=z.x&&p.x<=z.x+z.w&&p.y>=z.y&&p.y<=z.y+z.h;
 function activeZones(){
  return zones.filter(z=>!(compact()&&['reactor','repair','cargo','processor'].includes(z.target))&&!(z.target==='processor'&&(game?.mode==='gravity'||['direct','salvage'].includes(game?.cfg.recipeMode))))
-  .map(z=>!compact()?z:z.target==='reserve'?{...z,x:W+8,y:105+z.index*38,w:32,h:32}:z);
+  // Reserve stack sits above the repair indicator and left of the hull gauge.
+  .map(z=>!compact()?z:z.target==='reserve'?{...z,x:W+4,y:36+z.index*34,w:30,h:30}:z);
 }
 const zoneAt=p=>activeZones().find(z=>inside(p,z));
 function pos(e){const r=canvas.getBoundingClientRect();const scale=Math.min(r.width/viewWidth(),r.height/viewHeight());return {x:(e.clientX-r.left-(r.width-viewWidth()*scale)/2)/scale-offsetX(),y:(e.clientY-r.top-(r.height-viewHeight()*scale)/2)/scale};}
