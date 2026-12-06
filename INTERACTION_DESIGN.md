@@ -113,3 +113,5 @@ P11 oblique interaction experiment: a top-wall aperture uses the same pullback f
 P12: keep recipe clues in a fixed side rail and use visual-only feedback in Oblique Fling. Use pixel sprites and small progress indicators instead of field labels and popups. Match cargo picking to exposed sprite caps, retain drag retrieval, and unproject landscape pointer coordinates including field offset and viewport letterboxing. Fullscreen/orientation is a user-initiated browser enhancement, not a prerequisite for play. No skill behavior changes.
 
 P12 layout correction: reserve squares occupy a compact vertical stack above the repair material icon and left of the hull gauge. Keep the repair material, closed-state marker and demand pips unobstructed; reserve drawing and touch targets share the same rectangles. No change to reserve capacity or gameplay.
+
+P17: tapping a rough rock damages it instead of selecting it. Strong active contact can also crack it; the final hit releases existing raw materials only if all output placements are legal. Pixel glints, cracks and debris convey state without gameplay text. Existing mineral drag/fling interactions are unchanged.

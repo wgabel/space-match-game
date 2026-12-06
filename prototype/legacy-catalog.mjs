@@ -8,7 +8,8 @@ const legacyForms=Object.freeze({
  C:Object.freeze([103,113,123,133]),
  Fuel:Object.freeze([202]),
  Steel:Object.freeze([201]),
- Engine:Object.freeze([301,302])
+ Engine:Object.freeze([301,302]),
+ Rock:Object.freeze([401])
 });
 const legacyRefinements=Object.freeze({
  Fe:Object.freeze([1001,1101,1201]),
@@ -24,7 +25,7 @@ function createLegacyCatalog(cfg){
  const experimentalValues={Fe:[2,6],Cu:[2,9],C:[2,5],Fuel:[6],Steel:[7]};
  const experimentalMass={Fe:[1.3,1.5],Cu:[1,1.2],C:[.7,1],Fuel:[1],Steel:[1.6]};
  for(const [family,forms] of Object.entries(legacyForms)){
-  if(family==="Engine")continue;
+  if(family==="Engine"||family==="Rock")continue;
   if(family==="Steel"&&!mixed)continue;
   const limit=single(family)?1:mixed?2:cfg.prices.length;
   for(let i=0;i<limit;i++){
@@ -49,6 +50,7 @@ function createLegacyCatalog(cfg){
   for(const [i,id] of legacyForms.Engine.entries())definitions.push({id,familyId:7,family:"Engine",tier:i+1,name:i?"Functional engine":"Damaged engine",shape:i?"Engine2":"Engine",mass:12,value:i?18:4,launchable:false,target:i===0,routes:["cargo"]});
   recipes.push({id:1006,priority:10,targetId:301,inputs:[{definitionId:301,count:1},{definitionId:111,count:1},{definitionId:112,count:1}],outputs:[{definitionId:302,count:1}]});
  }
+ if(cfg.roughIntake)definitions.push({id:401,familyId:8,family:"Rock",tier:1,name:"Unprocessed rock",shape:"Rock",mass:3,value:0,launchable:false,routes:[]});
  const bound=bindCatalog(definitions,recipes);
  const definitionId=(family,tier)=>{
   const id=legacyForms[family]?.[tier-1];

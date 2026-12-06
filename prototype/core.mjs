@@ -15,6 +15,7 @@ function segmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;const 
 
 // Convex, normalized mineral outlines. The adapter draws these same vertices.
 const ROCK_SHAPES={
+ Rock:[[-1,-.38],[-.7,-.85],[-.2,-1],[.48,-.9],[1,-.35],[.9,.55],[.45,1],[-.45,.9],[-1,.4]],
  Fe:[[-1,-.55],[-.65,-1],[.65,-1],[1,-.55],[1,.6],[.55,1],[-.65,1],[-1,.5]],
  Cu:[[-1,-.2],[-.52,-.9],[.16,-1],[.9,-.6],[1,.18],[.48,1],[-.48,.88],[-.89,.48]],
  C:[[-1,.15],[-.55,-.5],[.55,-1],[1,-.25],[0,1]],
@@ -80,7 +81,7 @@ class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));retu
 // Gravity-only tuning: keep older interaction experiments unchanged.
 const GRAVITY_CFG=Object.freeze({radius:7,initialCount:54,maxFieldItems:60,gravityRadius:60,gravitySlots:2,gravityCapacity:9,gravityDuration:.8,gravityRecharge:1.5});
 class Session {
- constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling","gravity"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...(mode==="gravity"?{...GRAVITY_CFG,recipeMode:"direct",spawnEvery:[.65,.4,.25][Number(level)-1]}:{}),...config};if(mode==="gravity"){this.cfg.recipeMode="direct";for(const k of ["gravitySlots","gravityCapacity"])if(!Number.isInteger(this.cfg[k])||this.cfg[k]<1||this.cfg[k]>60)throw Error("Invalid "+k);for(const k of ["gravityRadius","gravityDuration","gravityRecharge"])if(!Number.isFinite(this.cfg[k])||this.cfg[k]<=0)throw Error("Invalid "+k);}if(!["legacy","mixed","direct","salvage"].includes(this.cfg.recipeMode))throw Error("Invalid recipe mode");if(this.cfg.recipeMode==="salvage"&&mode!=="fling")throw Error("Salvage requires fling mode");if(this.cfg.centerDrop){if(mode!=="fling")throw Error("Center drop requires fling");this.cfg.drift=0;}this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.seed=seed;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.linePolicy=new LinePolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};this.gravityPoints=[];this.gravityReady=Array(mode==="gravity"?this.cfg.gravitySlots:0).fill(0);this.nextGravityId=1;this.gravityStats={placed:0,batches:0,captured:0,recipes:0,bestBatch:0,blocked:0};this.metrics={drops:0,blockedDrops:0,blockedMerges:0,processorFuel:0,energyRestored:0,energyWasted:0,reactorInputs:{},recipeOutputs:{},peakBodies:this.cfg.initialCount,peakCargo:0,attacks:0};for(let i=0;i<this.cfg.initialCount;i++){if(mode==="gravity"){const cols=9,rows=Math.ceil(this.cfg.initialCount/cols);this.spawn(20+(i%cols)*(this.cfg.width-40)/(cols-1),65+Math.floor(i/cols)*Math.min(42,(this.cfg.height-90)/Math.max(1,rows-1)));}else if(this.cfg.centerDrop)this.dropOre(["Fe","Cu","C"][i%3]);else this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}if(this.cfg.recipeMode==="salvage"&&this.cfg.initialCount>0){this.spawn(180,275,"Engine");this.spawn(70,270,"Fe",2);this.spawn(290,270,"Cu",2);this.metrics.peakBodies=this.items.length;}}
+ constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling","gravity"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...(mode==="gravity"?{...GRAVITY_CFG,recipeMode:"direct",spawnEvery:[.65,.4,.25][Number(level)-1]}:{}),...config};if(mode==="gravity"){this.cfg.recipeMode="direct";for(const k of ["gravitySlots","gravityCapacity"])if(!Number.isInteger(this.cfg[k])||this.cfg[k]<1||this.cfg[k]>60)throw Error("Invalid "+k);for(const k of ["gravityRadius","gravityDuration","gravityRecharge"])if(!Number.isFinite(this.cfg[k])||this.cfg[k]<=0)throw Error("Invalid "+k);}if(!["legacy","mixed","direct","salvage"].includes(this.cfg.recipeMode))throw Error("Invalid recipe mode");if(this.cfg.recipeMode==="salvage"&&mode!=="fling")throw Error("Salvage requires fling mode");if(this.cfg.centerDrop){if(mode!=="fling")throw Error("Center drop requires fling");this.cfg.drift=0;}if(this.cfg.roughIntake&&!this.cfg.centerDrop)throw Error("Rough intake requires center drop");this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.seed=seed;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.linePolicy=new LinePolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};this.gravityPoints=[];this.gravityReady=Array(mode==="gravity"?this.cfg.gravitySlots:0).fill(0);this.nextGravityId=1;this.gravityStats={placed:0,batches:0,captured:0,recipes:0,bestBatch:0,blocked:0};this.metrics={drops:0,blockedDrops:0,blockedMerges:0,processorFuel:0,energyRestored:0,energyWasted:0,reactorInputs:{},recipeOutputs:{},peakBodies:this.cfg.initialCount,peakCargo:0,attacks:0};for(let i=0;i<this.cfg.initialCount;i++){if(mode==="gravity"){const cols=9,rows=Math.ceil(this.cfg.initialCount/cols);this.spawn(20+(i%cols)*(this.cfg.width-40)/(cols-1),65+Math.floor(i/cols)*Math.min(42,(this.cfg.height-90)/Math.max(1,rows-1)));}else if(this.cfg.centerDrop)this.dropOre(["Fe","Cu","C"][i%3]);else this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}if(this.cfg.recipeMode==="salvage"&&this.cfg.initialCount>0){this.spawn(180,275,"Engine");this.spawn(70,270,"Fe",2);this.spawn(290,270,"Cu",2);this.metrics.peakBodies=this.items.length;}}
  subscribe(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  emit(type,data={}){for(const fn of this.listeners)fn({type,...data});}
  attackDelay(){return this.cfg.attackMin+this.hazardRng.next()*(this.cfg.attackMax-this.cfg.attackMin);}
@@ -95,10 +96,11 @@ class Session {
  spawn(x,y,family,tier=1,units=1){
   family=family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)];
   const definition=this.catalog.form(family,tier);
-  if(units!==1&&units!==2)throw Error("Invalid body member count");
+  if((units!==1&&units!==2)||(family==="Rock"&&units!==1))throw Error("Invalid body member count");
   const radius=this.cfg.radius;
   const members=Object.freeze(Array.from({length:units},()=>this.#newMember(definition.id)));
   const item={id:this.nextId++,...this.bodyForm(members),x:x??radius+this.rng.next()*(this.cfg.width-2*radius),y:y??this.cfg.intakeHeight/2,vx:0,vy:0,members,shotActive:false};
+  if(family==="Rock"){item.hitsRemaining=2;item.contents=Object.freeze(["Fe"]);}
   this.items.push(item);return item;
  }
  // Drop from above the 2D plane onto an unoccupied position inside the visible intake.
@@ -109,13 +111,16 @@ class Session {
    // force overlap, delete ore, or introduce continuous field motion.
    family=family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)];
    const r=this.cfg.radius,cx=this.cfg.width/2,cy=this.cfg.height/2;
-   const template=this.bodyForm([{definitionId:this.catalog.form(family,1).id}]);
+   const dropFamily=this.cfg.roughIntake?"Rock":family;
+   const template=this.bodyForm([{definitionId:this.catalog.form(dropFamily,1).id}]);
    for(let ring=0;ring<=5;ring++){
     const n=ring===0?1:Math.max(8,ring*8);
     for(let i=0;i<n;i++){
-     const a=i*2*Math.PI/n+ring*.61,dist=ring*(2*r+5),x=cx+Math.cos(a)*dist,y=cy+Math.sin(a)*dist;
-     if(!this.fits({...template,x,y},this.items)||this.items.some(p=>Math.hypot(p.x-x,p.y-y)<p.r+r+3))continue;
-     const item=this.spawn(x,y,family);item.droppedAt=this.time;this.emit("dropped",{item:{...item}});return true;
+     const a=i*2*Math.PI/n+ring*.61,dist=ring*(2*template.r+5),x=cx+Math.cos(a)*dist,y=cy+Math.sin(a)*dist;
+     if(!this.fits({...template,x,y},this.items)||this.items.some(p=>Math.hypot(p.x-x,p.y-y)<p.r+template.r+3))continue;
+     const item=this.spawn(x,y,dropFamily);
+     if(this.cfg.roughIntake){const contents=[family];if(family!=="C"&&this.rng.next()<.3)contents.push("C");item.contents=Object.freeze(contents);}
+     item.droppedAt=this.time;this.emit("dropped",{item:{...item}});return true;
     }
    }
    return false;
@@ -129,6 +134,30 @@ class Session {
    const item=this.spawn(x,y);item.droppedAt=this.time;this.emit("dropped",{item:{...item}});return true;
   }
   return false;
+ }
+ // Rock contents are fixed at successful arrival. Breaking never rerolls.
+ strikeRock(id){
+  const rock=this.get(id);
+  if(this.status!=="running"||!rock||rock.family!=="Rock")return this.result(false,"No extractable rock");
+  if(rock.hitsRemaining>1){rock.hitsRemaining--;this.emit("rockCracked",{item:{...rock}});return this.result(true);}
+  const others=this.items.filter(p=>p!==rock),placements=[];
+  // Plan every output before consuming the rock. Intake cap is a throttle,
+  // not a reason to lose resources already present in the field.
+  for(const [i,family] of rock.contents.entries()){
+   const template=this.bodyForm([{definitionId:this.catalog.form(family,1).id}]);
+   const angle=(rock.id%16)*Math.PI/8+i*Math.PI;
+   const point={x:rock.x+Math.cos(angle)*this.cfg.radius*.9,y:rock.y+Math.sin(angle)*this.cfg.radius*.9};
+   const candidate=this.openPlacement(template,point,[...others,...placements.map(p=>p.body)],angle);
+   if(!candidate){this.emit("rockBlocked",{item:{...rock}});return this.result(false,"No space to extract");}
+   placements.push({family,body:candidate,angle});
+  }
+  this.remove(this.locate(id));
+  const outputs=placements.map(({family,body,angle})=>{
+   const p=this.spawn(body.x,body.y,family);
+   p.vx=Math.cos(angle)*42;p.vy=Math.sin(angle)*42;
+   return p.id;
+  });
+  this.emit("rockBroken",{item:{...rock},outputs});return this.result(true);
  }
  get(id){return this.items.find(p=>p.id===id);}
  definitionFor(p){return this.catalog.definition(p.members[0].definitionId);}
@@ -496,6 +525,7 @@ class Session {
  contactPreview(sourceId,targetId){
   if(this.mode!=="fling"||this.status!=="running"||sourceId===targetId)return null;
   const a=this.get(sourceId),b=this.get(targetId);if(!a||!b||!a.launchable)return null;
+  if(b.family==="Rock")return "strike";
   if(this.expiredPartial(a)||this.expiredPartial(b))return "bounce";
   const plan=this.catalog.resolve(a,b);
   if(plan.kind!=="failed")return plan.kind;
@@ -505,6 +535,17 @@ class Session {
   const a=this.items;
   for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){
    const p=a[i],q=a[j];if(p.gravityPoint!==undefined||q.gravityPoint!==undefined)continue;const hit=rockContact(p,q);if(!hit)continue;
+   const closing=(p.vx-q.vx)*hit.nx+(p.vy-q.vy)*hit.ny;
+   if(closing>=35)this.emit("impact",{x:(p.x+q.x)/2,y:(p.y+q.y)/2,strength:Math.min(1,closing/260),family:p.family});
+   if(p.family==="Rock"||q.family==="Rock"){
+    const rock=p.family==="Rock"?p:q,other=rock===p?q:p;
+    const strike=other.shotActive&&other.launchable&&closing>=75;
+    this.bounce(p,q,hit);
+    // A deliberate hit is spent once, even when the rock has not yet opened.
+    p.shotActive=q.shotActive=false;
+    if(strike){this.strikeRock(rock.id);return;}
+    continue;
+   }
    if(this.mode==="fling"&&(p.shotActive||q.shotActive)&&!this.expiredPartial(p)&&!this.expiredPartial(q)){
     const plan=this.catalog.resolve(p,q);
     if(plan.kind!=="failed"){
