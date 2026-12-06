@@ -15,6 +15,12 @@ function checks(createSession,assert){
  assert(s.items.map(p=>p.family).join(",")===contents.join(",")&&s.items.every(p=>p.tier===1&&!p.shotActive)&&s.rng.state===rng,"exact raw contents, no reroll or active shots");
  assert(!s.strikeRock(rock.id).ok&&events.includes("rockCracked")&&events.includes("rockBroken"),"stale rock rejected");
  for(let i=0;i<s.items.length;i++)for(let j=i+1;j<s.items.length;j++)assert(!rockContact(s.items[i],s.items[j]),"outputs separate");
+ const pair=make();const lump=pair.spawn(180,160,"Rock");lump.contents=Object.freeze(["Cu","C"]);pair.strikeRock(lump.id);
+ const placement=pair.openPlacement.bind(pair),pairIds=[pair.nextId,pair.nextMemberId];let tries=0;
+ pair.openPlacement=(...args)=>++tries===2?null:placement(...args);
+ assert(!pair.strikeRock(lump.id).ok&&pair.items.length===1&&pair.get(lump.id)===lump&&pair.nextId===pairIds[0]&&pair.nextMemberId===pairIds[1],"second output blocked leaves both contents intact");
+ pair.openPlacement=placement;
+ assert(pair.strikeRock(lump.id).ok&&pair.items.length===2&&pair.items[0].family==="Cu"&&pair.items[1].family==="C"&&!rockContact(pair.items[0],pair.items[1]),"two output extraction");
  const h=make(),target=h.spawn(180,160,"Rock"),shot=h.spawn(150,160,"Cu");shot.vx=20;h.contacts();assert(target.hitsRemaining===2,"passive weak contact harmless");
  shot.x=150;shot.y=160;target.x=180;target.y=160;h.fling(shot.id,-80,0);const impacts=[];h.subscribe(e=>impacts.push(e.type));h.contacts();assert(target.hitsRemaining===1&&!shot.shotActive&&impacts.includes("impact"),"strong hit cracks once");
  shot.x=150;shot.y=160;target.x=180;target.y=160;h.fling(shot.id,-80,0);h.contacts();assert(!h.get(target.id)&&h.get(shot.id)&&h.items.some(p=>p.family==="Fe"),"strong hit opens without consuming striker");
