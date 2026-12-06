@@ -28,11 +28,11 @@ const fieldOrder=s=>game.cfg.centerDrop?[...s.items].sort((a,b)=>a.y-b.y||a.id-b
 const inside=(p,z)=>p.x>=z.x&&p.x<=z.x+z.w&&p.y>=z.y&&p.y<=z.y+z.h;
 function activeZones(){
  return zones.filter(z=>!(compact()&&['reactor','repair','cargo','processor'].includes(z.target))&&!(z.target==='processor'&&(game?.mode==='gravity'||['direct','salvage'].includes(game?.cfg.recipeMode))))
- .map(z=>!compact()?z:z.target==='processor'?{...z,x:6,y:fieldFloor()+12,w:110,h:47}:z.target==='reserve'?{...z,x:W+8,y:105+z.index*38,w:32,h:32}:z);
+  .map(z=>!compact()?z:z.target==='reserve'?{...z,x:W+8,y:105+z.index*38,w:32,h:32}:z);
 }
 const zoneAt=p=>activeZones().find(z=>inside(p,z));
 function pos(e){const r=canvas.getBoundingClientRect();const scale=Math.min(r.width/viewWidth(),r.height/viewHeight());return {x:(e.clientX-r.left-(r.width-viewWidth()*scale)/2)/scale-offsetX(),y:(e.clientY-r.top-(r.height-viewHeight()*scale)/2)/scale};}
-function cargoItemAt(p,s){if(!s.cargoBin)return null;const b=binRect();if(!inside(p,b))return null;return s.cargo.filter(a=>a?.cargoPose).sort((a,b)=>a.cargoPose.y-b.cargoPose.y||a.id-b.id).reverse().find(a=>{const c=cargoCap(a,s);return Math.abs(p.x-c.x)<=c.r+3&&p.y>=c.y-c.r-3&&p.y<=c.y-c.r*.22+3;})??null;}
+function cargoItemAt(p,s){if(!s.cargoBin)return null;const b=binRect();if(!inside(p,b))return null;return s.cargo.filter(a=>a?.cargoPose).sort((a,b)=>a.cargoPose.y-b.cargoPose.y||a.id-b.id).reverse().find(a=>{const c=cargoCap(a,s);return Math.abs(p.x-c.x)<=c.r+3&&p.y>=Math.max(b.y+1,c.y-c.r)-3&&p.y<=Math.min(b.y+b.h-3,c.y-c.r*.22)+3&&c.y-c.r*.22>=b.y+1&&c.y-c.r<=b.y+b.h-3;})??null;}
 function itemAt(p,s){const z=zoneAt(p);if(z?.target==='cargo'||z?.target==='reserve')return s[z.target][z.index];if(compact()&&inside(p,binRect()))return cargoItemAt(p,s);if(p.y<fieldClipTop()||p.y>fieldFloor())return null;const items=[...fieldOrder(s)].reverse();if(game.cfg.centerDrop){return items.find(a=>rockHit(a,p.x,a.y+(p.y-spriteY(a,s))/(.82*dropPose(a,s).squash)))??items.find(a=>rockHit(a,p.x,(p.y-groundTop())/depth(),4));}return items.find(a=>rockHit(a,p.x,p.y-top))??items.find(a=>rockHit(a,p.x,p.y-top,5));}
 function itemPos(id,s){const a=s.items.find(a=>a.id===id);if(a)return {x:a.x,y:spriteY(a,s)};for(const target of ['cargo','reserve']){const i=s[target].findIndex(a=>a?.id===id);if(i>=0){if(compact()&&target==='cargo'){const c=cargoCap(s.cargo[i],s);return c?{x:c.x,y:Math.max(binRect().y+1,c.y-c.r*.55)}:null;}const z=activeZones().find(z=>z.target===target&&z.index===i);return z?{x:z.x+z.w/2,y:z.y+z.h/2}:null;}}return null;}
 class GestureController{
@@ -104,7 +104,7 @@ function drawSideChutes(s,now){
   rect(left?0:W-13,y,13,end-y,c.open?'#0c121a':'#303a43');
   rect(left?0:W-13,y,13,3,color);rect(left?0:W-13,end-3,13,3,color);
   if(!c.open)for(let k=y+7;k<end-3;k+=8)rect(x,k,5,3,color);
-  const mid=(y+end)/2,tx=left?19:W-19,align=left?'left':'right';
+  const mid=(y+end)/2;
   const ix=left?-24:W+24;
   drawMineral(ctx,{family:left?'Fuel':'Fe',tier:left?1:1,units:1},ix,mid-8,11,{visualOnly:true,reducedMotion:true});
   if(left)drawMineral(ctx,{family:'C',tier:1,units:1},ix,mid+14,9,{visualOnly:true,reducedMotion:true});
@@ -128,12 +128,23 @@ function drawCargoBin(s,now){
  rect(c.left,y-4,3,8,color);rect(c.right-3,y-4,3,8,color);
  for(let i=0;i<s.cargo.length;i++)rect(W/2-20+i*5,y-12,4,3,s.cargo[i]?color:'#374653');
 }
+function coinTally(value,x,y,color){
+ // One large square = ten credits, one small square = one credit. No numeric labels.
+ const n=Math.max(0,Math.floor(value));
+ for(let i=0;i<Math.min(15,Math.floor(n/10));i++)rect(x+(i%5)*6,y+Math.floor(i/5)*6,5,5,color);
+ const row=Math.ceil(Math.min(15,Math.floor(n/10))/5)*6;if(n>=160)rect(x+30,y,3,5,color);
+ for(let i=0;i<n%10;i++)rect(x+(i%5)*6,y+row+Math.floor(i/5)*4,3,3,color);
+}
 function drawVisualHud(s){
  const bar=(x,y,n,color)=>{rect(x,y,7,70,'#374653');rect(x,y+70*(1-n),7,70*n,color);};
  bar(-43,7,s.energy/100,'#77c6a5');bar(W+36,7,s.hull/100,s.breach?'#e27164':'#77c6a5');
  // Bolt and shield silhouettes keep the gauges identifiable without text.
  ctx.fillStyle='#65dcd4';ctx.beginPath();ctx.moveTo(-26,6);ctx.lineTo(-34,19);ctx.lineTo(-27,19);ctx.lineTo(-31,30);ctx.lineTo(-18,15);ctx.lineTo(-25,15);ctx.closePath();ctx.fill();
  ctx.fillStyle='#a9bdcf';ctx.beginPath();ctx.moveTo(W+15,7);ctx.lineTo(W+29,7);ctx.lineTo(W+29,19);ctx.lineTo(W+22,27);ctx.lineTo(W+15,19);ctx.closePath();ctx.fill();
+ // At rest or after settlement, retain cargo value and fines as separate visual tallies.
+ const gross=s.status==='ended'?s.grossSale:s.value, fines=s.status==='ended'?s.penalty:s.quota.pendingFine;
+ coinTally(gross,-40,158,'#e4c782');coinTally(fines,W+9,239,'#e27164');
+ if(s.status==='ended'){const c=s.payout<0?'#e27164':'#75e4b7';coinTally(Math.abs(s.payout),W+9,270,c);}
 }
 function drawQuotaIcons(s,now){
  const q=s.quota,x=W/2,y=fieldFloor()+8,color=flashColor('quota',q.open?'#e4c782':'#75e4b7',now);
@@ -161,7 +172,7 @@ function draw(now){rect(0,0,viewWidth(),viewHeight(),'#192128');if(!game){return
  ctx.save();ctx.beginPath();ctx.rect(0,fieldClipTop(),W,fieldFloor()-fieldClipTop());ctx.clip();
  // The intake is part of the same playfield; dropping from above is a visual effect, not another wall.
  if(s.centerDrop){
-  ctx.beginPath();ctx.ellipse(W/2,groundY(CFG.height/2),42,42*depth(),0,0,Math.PI*2);ctx.fillStyle='#293943';ctx.fill();ctx.strokeStyle='#526c7c';ctx.setLineDash([5,4]);ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();ctx.ellipse(W/2,groundY(fieldHeight()/2),42,42*depth(),0,0,Math.PI*2);ctx.fillStyle='#293943';ctx.fill();ctx.strokeStyle='#526c7c';ctx.setLineDash([5,4]);ctx.stroke();ctx.setLineDash([]);
   const fill=Math.max(0,Math.min(1,1-s.intake.remaining/s.intake.interval));ctx.beginPath();ctx.ellipse(W/2,groundY(fieldHeight()/2),42,42*depth(),-0,-Math.PI/2,-Math.PI/2+fill*2*Math.PI);ctx.strokeStyle=s.items.length>=s.intake.capacity?'#e27164':'#65dcd4';ctx.stroke();
  }else{
  rect(0,top,W,s.intake.height,'#293943');
