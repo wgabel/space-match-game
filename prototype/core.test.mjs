@@ -1,6 +1,24 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Fictional display names and named ore definitions preserve bound IDs,
+ // original resource outputs, recipes, and all operational properties.
+ {
+ const s=createSession({mode:"fling",config:{centerDrop:true,roughIntake:true,recipeMode:"direct",initialCount:0}});
+ const expected=[[101,"Ferron"],[102,"Voltrium"],[103,"Pyronite"],[111,"Ferron plate"],[112,"Conductor"],[113,"Pyronite core"],[201,"Duranox alloy"],[202,"Flux cell"]];
+ for(const [id,name] of expected)assert(s.catalog.definition(id).name===name,"fictional name on stable definition "+id);
+ assert(s.catalog.deposits.length===5&&Object.isFrozen(s.catalog.deposits),"five immutable deposits");
+ for(const [id,name,primary,bonus] of [[401,"Gravelspar","Fe",false],[402,"Voltraspar","Cu",false],[403,"Cindervex","C",false],[404,"Ferravex","Fe",true],[405,"Keldros","Cu",true]]){
+  const d=s.catalog.oreFor(primary,bonus);
+  assert(d.id===id&&d.name===name&&d.tier===1&&!d.launchable&&!d.routes.length&&d.mass===3,"named deposit "+name);
+  assert(s.catalog.oreContents(id).join(",")===(bonus?primary+",C":primary)&&Object.isFrozen(s.catalog.oreContents(id)),"fixed output composition");
+ }
+ const p=s.spawn(100,100,"Fe");assert(p.name==="Ferron"&&p.parts[0].name==="Ferron"&&p.members[0].definitionId===101,"snapshot material identity");
+ assert(s.snapshot().quota.name==="Ferron","named quota");
+ assert(s.recipeOptions(p.id).every(o=>o.missing.every(x=>x.name)&&o.outputs.every(x=>x.name)),"named recipe hints");
+ for(let i=0;i<60;i++){s.items=[];assert(s.dropOre(["Fe","Cu","C"][i%3]),"deposit drop");const rock=s.items[0],d=s.catalog.definition(rock.members[0].definitionId);assert(d.name===rock.name&&rock.contents===s.catalog.oreContents(d.id),"deposit identity and immutable contents");const before=rock.contents.join(",");s.strikeRock(rock.id);assert(s.strikeRock(rock.id).ok&&s.items.map(p=>p.family).join(",")===before,"named deposit extraction");}
+ }
+
  // Extraction is a separate opt-in center-intake policy.
  {
  const make=()=>createSession({mode:"fling",level:3,seed:42,config:{centerDrop:true,roughIntake:true,recipeMode:"direct",initialCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000}});
@@ -15,7 +33,7 @@ function checks(createSession,assert){
  assert(s.items.map(p=>p.family).join(",")===contents.join(",")&&s.items.every(p=>p.tier===1&&!p.shotActive)&&s.rng.state===rng,"exact raw contents, no reroll or active shots");
  assert(!s.strikeRock(rock.id).ok&&events.includes("rockCracked")&&events.includes("rockBroken"),"stale rock rejected");
  for(let i=0;i<s.items.length;i++)for(let j=i+1;j<s.items.length;j++)assert(!rockContact(s.items[i],s.items[j]),"outputs separate");
- const pair=make();const lump=pair.spawn(180,160,"Rock");lump.contents=Object.freeze(["Cu","C"]);pair.strikeRock(lump.id);
+ const pair=make();assert(pair.dropOre("Cu"),"mixed deposit fixture");const lump=pair.items[0];assert(lump.name==="Keldros"&&lump.contents.join(",")==="Cu,C","named mixed deposit");pair.strikeRock(lump.id);
  const placement=pair.openPlacement.bind(pair),pairIds=[pair.nextId,pair.nextMemberId];let tries=0;
  pair.openPlacement=(...args)=>++tries===2?null:placement(...args);
  assert(!pair.strikeRock(lump.id).ok&&pair.items.length===1&&pair.get(lump.id)===lump&&pair.nextId===pairIds[0]&&pair.nextMemberId===pairIds[1],"second output blocked leaves both contents intact");
