@@ -138,6 +138,62 @@ function obliqueDropPose(item,time,reducedMotion=false){
  }
  return {height:0,squash:1};
 }
+// Cosmetic motion samples the fixed-step simulation. No forces, collision
+// geometry, item properties or random state are changed by this adapter.
+function createObliqueMotion({reducedMotion=false}={}){
+ const states=new Map(),clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+ const initial=(item,time)=>({vx:item.vx??0,vy:item.vy??0,time,phase:(item.id%17)*.71,impactAt:-Infinity,impact:0,direction:1});
+ function kick(item,time,strength=.65){
+  if(reducedMotion)return;
+  const state=states.get(item.id)??initial(item,time);
+  state.impactAt=time;state.impact=clamp(strength,0,1);
+  states.set(item.id,state);
+ }
+ function sample(items,time){
+  if(reducedMotion)return;
+  const live=new Set();
+  for(const item of items){
+   live.add(item.id);
+   const state=states.get(item.id)??initial(item,time),dt=clamp(time-state.time,0,.1);
+   const vx=item.vx??0,vy=item.vy??0,speed=Math.hypot(vx,vy),before=Math.hypot(state.vx,state.vy);
+   const change=Math.hypot(vx-state.vx,vy-state.vy);
+   // A velocity discontinuity is a cosmetic impulse. Smooth damping and
+   // tiny resting-contact corrections do not repeatedly bounce a sprite.
+   if(change>38&&Math.max(speed,before)>45&&time-state.impactAt>.11){
+    state.impactAt=time;state.impact=clamp(change/220,.2,1);
+   }
+   if(Math.abs(vx)>12)state.direction=Math.sign(vx);
+   state.phase=(state.phase+dt*(2+Math.min(13,speed*.045))*state.direction)%(2*Math.PI);
+   state.vx=vx;state.vy=vy;state.time=time;states.set(item.id,state);
+  }
+  for(const id of states.keys())if(!live.has(id))states.delete(id);
+ }
+ function pose(item,time){
+  const drop=obliqueDropPose(item,time,reducedMotion);
+  if(reducedMotion)return {...drop,angle:0,scaleX:1,scaleY:.82};
+  const state=states.get(item.id)??initial(item,time);
+  const speed=Math.hypot(item.vx??0,item.vy??0);
+  const rolling=clamp((speed-6)/150,0,1);
+  const age=time-state.impactAt,hopFraction=clamp(age/.34,0,1);
+  const impact=age>=0&&age<.34?state.impact*4*hopFraction*(1-hopFraction):0;
+  const falling=clamp(drop.height/48,0,1);
+  const intensity=Math.max(rolling,falling,impact);
+  const phase=falling>rolling&&item.droppedAt!==undefined?(time-item.droppedAt)*10+item.id*.71:state.phase;
+  const height=Math.max(drop.height,impact*Math.min(15,item.r*.9));
+  // Oscillating tilt and independent foreshortening suggest rolling over
+  // facets rather than a flat, continuously spinning billboard.
+  return {height,squash:drop.squash,angle:Math.sin(phase)*.36*intensity,
+   scaleX:1-.20*intensity*Math.abs(Math.sin(phase+.6)),
+   scaleY:.82*drop.squash*(1-.23*intensity*Math.abs(Math.cos(phase)))};
+ }
+ return {reset(){states.clear();},sample,kick,pose};
+}
+// Inverse of translate -> rotate -> scale; selection follows the visible
+// transformed sprite while the ground fallback stays authoritative.
+function obliqueLocalPoint(item,point,centerY,pose){
+ const dx=point.x-item.x,dy=point.y-centerY,c=Math.cos(pose.angle),s=Math.sin(pose.angle);
+ return {x:item.x+(dx*c+dy*s)/pose.scaleX,y:item.y+(-dx*s+dy*c)/pose.scaleY};
+}
 function drawGroundShadow(ctx,x,y,r,height,k){
  ctx.save();ctx.globalAlpha=.12+.43*(1-Math.min(1,Math.max(0,height)/120));ctx.fillStyle="#000";
  ctx.beginPath();ctx.ellipse(x,y,r*.92,r*k*.55,0,0,Math.PI*2);ctx.fill();ctx.restore();
@@ -163,4 +219,4 @@ function createPresentationEffects({reducedMotion=false}={}){
   }
  };
 }
-export {drawMineral,createPresentationEffects,obliqueDropPose,drawGroundShadow};
+export {drawMineral,createPresentationEffects,obliqueDropPose,drawGroundShadow,createObliqueMotion,obliqueLocalPoint};
