@@ -4,7 +4,8 @@ const mineralStyles=Object.freeze({
  Fe:{fill:'#b7c8d6',edge:'#536f85',label:'#14222e',motif:'plates'},
  Cu:{fill:'#c98450',edge:'#f0b37c',label:'#28170e',motif:'veins'},
  C:{fill:'#252a32',edge:'#b1bac5',label:'#f5f7fa',motif:'cracks'},
- Fuel:{fill:'#82dabb',edge:'#337c6e',label:'#102e28',motif:'facets'}
+ Fuel:{fill:'#82dabb',edge:'#337c6e',label:'#102e28',motif:'facets'},
+ Steel:{fill:'#8faabd',edge:'#dceaf3',label:'#14222e',motif:'plates'}
 });
 const effectStyles=Object.freeze({
  joined:{color:'#9fe9d4',duration:260,kind:'ring'},
@@ -12,7 +13,8 @@ const effectStyles=Object.freeze({
  bounce:{color:'#dbb17d',duration:220,kind:'burst'},
  scatter:{color:'#f0a36f',duration:350,kind:'burst'},
  partialExpired:{color:'#e6c77e',duration:350,kind:'burst'},
- quotaRejected:{color:'#e4c782',duration:260,kind:'burst'}
+ quotaRejected:{color:'#e4c782',duration:260,kind:'burst'},
+ mergeBlocked:{color:'#e6ae78',duration:260,kind:'ring'}
 });
 function tracePolygon(ctx,poly,r,ox=0,oy=0){
  ctx.beginPath();poly.forEach(([x,y],i)=>i?ctx.lineTo(x*r+ox,y*r+oy):ctx.moveTo(x*r+ox,y*r+oy));ctx.closePath();
@@ -59,7 +61,7 @@ function drawMotif(ctx,poly,r,style,ox,oy){
  ctx.restore();
 }
 function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMotion=false}={}){
- const style=mineralStyles[item.family]??mineralStyles.Fe,pieces=rockPieces(item),partial=item.units===2;
+ const pieces=rockPieces(item),partial=item.units===2,parts=item.parts??pieces.map(()=>item);
  ctx.save();ctx.translate(x,y);
  if(partial){
   const envelope=convexEnvelope(pieces);
@@ -67,17 +69,19 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
   else drawOutline(ctx,envelope,r,'#e6c77e',1.6,2.4);
  }
  for(const [i,poly] of pieces.entries()){
+  const style=mineralStyles[parts[i].family]??mineralStyles.Fe;
   // Subpixel cosmetic jiggle; the enclosing contour remains stationary.
   const dx=partial&&!reducedMotion?Math.sin(now*.008+item.id+i*Math.PI)*.65:0;
   const dy=partial&&!reducedMotion?Math.cos(now*.009+item.id+i*Math.PI)*.45:0;
   tracePolygon(ctx,poly,r,dx,dy);ctx.fillStyle=style.fill;ctx.fill();
   drawMotif(ctx,poly,r,style,dx,dy);
   tracePolygon(ctx,poly,r,dx,dy);ctx.strokeStyle=style.edge;ctx.lineWidth=1.3;ctx.stroke();
+  if(partial&&parts[0].family!==parts[1].family){const off=i===0?-.32:.32;ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=style.label;ctx.fillText(parts[i].family,off*r,off*r);}
  }
  if(selected)drawOutline(ctx,convexEnvelope(pieces),r,'#7bffce',2,partial?5:3);
- const label=item.family==='Fuel'?'FUEL':item.family+' '+item.tier;
+ const label=item.family==='Fuel'?'FUEL':item.family==='Steel'?'STL':item.family+' '+item.tier;
  ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.fillStyle=style.label;ctx.fillText(label,0,partial?-1:0);
+ if(!partial||parts[0].family===parts[1].family){ctx.fillStyle=(mineralStyles[item.family]??mineralStyles.Fe).label;ctx.fillText(label,0,partial?-1:0);}
  if(partial){
   ctx.fillStyle='#192128';ctx.fillRect(-10,r-7,20,10);ctx.font='9px system-ui';ctx.fillStyle='#f4d18c';ctx.fillText(item.stability===0?'WAIT':'2/3',0,r-2);
  }
