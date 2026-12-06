@@ -15,6 +15,7 @@ const effectStyles=Object.freeze({
  bounce:{color:'#dbb17d',duration:220,kind:'burst'},
  scatter:{color:'#f0a36f',duration:350,kind:'burst'},
  partialExpired:{color:'#e6c77e',duration:350,kind:'burst'},
+ gravityBurst:{color:'#9fe9d4',duration:550,kind:'burst'},
  quotaRejected:{color:'#e4c782',duration:260,kind:'burst'},
  mergeBlocked:{color:'#e6ae78',duration:260,kind:'ring'}
 });
@@ -82,8 +83,8 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
  }
  if(selected)drawOutline(ctx,convexEnvelope(pieces),r,'#7bffce',2,partial?5:3);
  const label=item.family==='Engine'?(item.tier===1?'ENG ×':'ENG ✓'):item.family==='Fuel'?'FUEL':item.family==='Steel'?'STL':item.family+' '+item.tier;
- ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
- if(!partial||item.restorationTarget||parts[0].family===parts[1].family){ctx.fillStyle=(mineralStyles[parts[0].shape]??mineralStyles[item.family]??mineralStyles.Fe).label;ctx.fillText(label,0,partial?-1:0);}
+ ctx.font='bold '+(r<10?'7':'10')+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+ if(!partial||item.restorationTarget||parts[0].family===parts[1].family){ctx.fillStyle=(mineralStyles[parts[0].shape]??mineralStyles[item.family]??mineralStyles.Fe).label;ctx.fillText(r<10&&item.tier===1&&!['Fuel','Steel','Engine'].includes(item.family)?item.family:r<10&&item.family==='Fuel'?'F':label,0,partial?-1:0);}
  if(partial){
   ctx.fillStyle='#192128';ctx.fillRect(-10,r-7,20,10);ctx.font='9px system-ui';ctx.fillStyle='#f4d18c';ctx.fillText(item.stability===0?'WAIT':'2/3',0,r-2);
  }
