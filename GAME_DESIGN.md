@@ -148,3 +148,5 @@ P18 direction: the universe uses its own fictional minerals (Ferron, Voltrium, P
 The dedicated [ITEM_REFERENCE.md](ITEM_REFERENCE.md) is the lookup for fictional material characteristics, ore compositions, manufactured products, sector distribution concepts and alternate-graphics briefs. Keep the visual grammar consistent across renderers.
 
 P19 introduces a provisional finite ore supply for Oblique Fling with a visible remaining count and separate temporary blockage indication. Only successful scheduled arrivals consume supply; existing initial setup, intervals, probabilities and field cap remain unchanged. Exhaustion stops intake without automatically ending the expedition. See PHYSICS_EXPERIMENTS.md P19 for the trial parameters.
+
+P20 supersedes the Oblique Fling field-count cap and broad landing search: check only the visible central intake ring for legal rock placement. The ring flashes red when blocked, and arrivals retry without spending supply. Other modes keep their old rules. See PHYSICS_EXPERIMENTS.md P20.
