@@ -1,6 +1,28 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Extraction is a separate opt-in center-intake policy.
+ {
+ const make=()=>createSession({mode:"fling",level:3,seed:42,config:{centerDrop:true,roughIntake:true,recipeMode:"direct",initialCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000}});
+ const s=make(),events=[];s.subscribe(e=>events.push(e.type));
+ assert(s.dropOre("Fe"),"rock intake");const rock=s.items[0],contents=[...rock.contents],rng=s.rng.state;
+ assert(rock.family==="Rock"&&rock.r>s.cfg.radius&&rock.hitsRemaining===2&&!rock.launchable,"rough rock shape and durability");
+ assert(!s.route(rock.id,"reserve",0).ok&&!s.fling(rock.id,-80,0).ok&&s.recipeOptions(rock.id).length===0,"not usable raw material");
+ assert(s.strikeRock(rock.id).ok&&rock.hitsRemaining===1&&s.items.length===1,"first tap cracks");
+ const fits=s.fits.bind(s),ids=[s.nextId,s.nextMemberId];s.fits=()=>false;
+ assert(!s.strikeRock(rock.id).ok&&s.get(rock.id)===rock&&rock.hitsRemaining===1&&s.nextId===ids[0]&&s.nextMemberId===ids[1],"blocked extraction atomic");
+ s.fits=fits;assert(s.strikeRock(rock.id).ok&&!s.get(rock.id),"second tap releases");
+ assert(s.items.map(p=>p.family).join(",")===contents.join(",")&&s.items.every(p=>p.tier===1&&!p.shotActive)&&s.rng.state===rng,"exact raw contents, no reroll or active shots");
+ assert(!s.strikeRock(rock.id).ok&&events.includes("rockCracked")&&events.includes("rockBroken"),"stale rock rejected");
+ for(let i=0;i<s.items.length;i++)for(let j=i+1;j<s.items.length;j++)assert(!rockContact(s.items[i],s.items[j]),"outputs separate");
+ const h=make(),target=h.spawn(180,160,"Rock"),shot=h.spawn(150,160,"Cu");shot.vx=20;h.contacts();assert(target.hitsRemaining===2,"passive weak contact harmless");
+ shot.x=150;shot.y=160;target.x=180;target.y=160;h.fling(shot.id,-80,0);const impacts=[];h.subscribe(e=>impacts.push(e.type));h.contacts();assert(target.hitsRemaining===1&&!shot.shotActive&&impacts.includes("impact"),"strong hit cracks once");
+ shot.x=150;shot.y=160;target.x=180;target.y=160;h.fling(shot.id,-80,0);h.contacts();assert(!h.get(target.id)&&h.get(shot.id)&&h.items.some(p=>p.family==="Fe"),"strong hit opens without consuming striker");
+ const a=make(),b=make();for(const game of [a,b])for(const family of ["Fe","Cu","C","Fe"]){assert(game.dropOre(family),"deterministic rock drop");const p=game.items.at(-1);game.strikeRock(p.id);game.strikeRock(p.id);}
+ assert(JSON.stringify(a.snapshot())===JSON.stringify(b.snapshot()),"deterministic extraction");
+ const old=createSession({mode:"fling",config:{centerDrop:true,initialCount:1}});assert(old.items[0].family==="Fe","legacy center intake unchanged");
+ }
+
  // Landscape profile widens the logical plane; side and cargo holes follow config.
  {
  const s=createSession({mode:'fling',config:{width:560,centerDrop:true,recipeMode:'direct',initialCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000}});
