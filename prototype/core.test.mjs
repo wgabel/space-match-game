@@ -1,6 +1,30 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Finite supply counts successful scheduled arrivals only; setup and
+ // failed placement attempts never spend the budget.
+ {
+ const make=(budget=2)=>createSession({mode:"fling",seed:42,config:{centerDrop:true,roughIntake:true,recipeMode:"direct",initialCount:1,maxFieldItems:1,dropBudget:budget,spawnEvery:1,energyDrain:0,attackMin:1000,attackMax:1000}});
+ const s=make(),advance=()=>{s.time=s.nextSpawn;s.advanceIntake();};
+ assert(s.items.length===1&&s.snapshot().intake.dropsLeft===2&&s.snapshot().intake.state==="full","initial rocks outside budget and full state");
+ advance();assert(s.metrics.blockedDrops===1&&s.snapshot().intake.dropsLeft===2,"full intake does not spend supply");
+ s.items=[];assert(s.snapshot().intake.state==="ready","free space resumes waiting");
+ const drop=s.dropOre.bind(s);s.dropOre=()=>false;advance();
+ assert(s.snapshot().intake.state==="blocked"&&s.snapshot().intake.dropsLeft===2,"geometry blocked, count unchanged");
+ s.dropOre=drop;advance();assert(s.metrics.drops===1&&s.snapshot().intake.dropsLeft===1,"successful drop spends one");
+ const rock=s.items[0];s.strikeRock(rock.id);s.strikeRock(rock.id);assert(s.snapshot().intake.dropsLeft===1,"extraction not an intake drop");
+ s.items=[];advance();assert(s.metrics.drops===2&&s.snapshot().intake.dropsLeft===0&&s.snapshot().intake.state==="exhausted"&&s.snapshot().intake.remaining===0,"last drop exhausts supply");
+ s.items=[];const rng=s.rng.state,blocked=s.metrics.blockedDrops;for(let i=0;i<5;i++){s.time+=1;s.advanceIntake();}
+ assert(s.items.length===0&&s.metrics.drops===2&&s.metrics.blockedDrops===blocked&&s.rng.state===rng&&s.status==="running","exhaustion no retry or automatic settlement");
+ assert(s.playtestReport().intake.dropsLeft===0&&s.playtestReport().intake.state==="exhausted","report supply");
+ const zero=make(0);assert(zero.snapshot().intake.state==="exhausted","zero budget");
+ const ended=make();ended.end("test");assert(ended.snapshot().intake.state==="stopped"&&ended.snapshot().intake.dropsLeft===2,"ended state retains unspent budget");
+ const unlimited=createSession({mode:"fling"});assert(unlimited.snapshot().intake.budget===null&&unlimited.snapshot().intake.dropsLeft===null,"comparison remains unlimited");
+ for(const [level,budget] of [[1,24],[2,40],[3,80]]){const p=createSession({mode:"fling",level,config:{finiteIntake:true,centerDrop:true,roughIntake:true,recipeMode:"direct"}});assert(p.snapshot().intake.dropsLeft===budget,"difficulty budget");}
+ let invalid=false;try{make(-1);}catch{invalid=true;}assert(invalid,"validate budget");
+ const a=make(),b=make();for(const game of [a,b]){game.items=[];for(let i=0;i<3;i++){for(let k=0;k<65;k++)game.tick();game.items=[];}}assert(JSON.stringify(a.snapshot())===JSON.stringify(b.snapshot()),"finite intake deterministic");
+ }
+
  // Fictional display names and named ore definitions preserve bound IDs,
  // original resource outputs, recipes, and all operational properties.
  {

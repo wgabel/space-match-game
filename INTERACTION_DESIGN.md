@@ -119,3 +119,5 @@ P17: tapping a rough rock damages it instead of selecting it. Strong active cont
 P18: visually distinguish named ore deposits through matrix colors and mineral inclusions that identify exact contents. Preserve two-hit interaction and existing icons; Pyronite uses a dark-red palette. Optional settings help presents actual ore and manufacturing names. No gameplay text or popups.
 
 Use [ITEM_REFERENCE.md](ITEM_REFERENCE.md#8-graphics-agent-contract) when redesigning any item artwork, icons, states or alternate renderer. Preserve family/stage recognizability, matching collider/pivot and text-free gameplay.
+
+P19: the top ore icon, exact pixel-number counter and proportional bar show remaining deposits outside the field, left of the cargo hatch. Arrow indicates normal intake, amber pause bars indicate temporary blockage, grey stop indicates exhausted/stopped intake. No text overlays; retain central timing arc and existing field interactions.

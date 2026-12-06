@@ -146,3 +146,5 @@ P12 direction: landscape Android is the primary oblique prototype layout. Use a 
 P18 direction: the universe uses its own fictional minerals (Ferron, Voltrium, Pyronite), named ore deposits that extract into minerals, and named manufactured products. See ORE_SYSTEM.md P18. No in-field text is added; optional help and reports can name objects. Future sectors can introduce additional minerals and deposit compositions without inflating the initial three-family loop.
 
 The dedicated [ITEM_REFERENCE.md](ITEM_REFERENCE.md) is the lookup for fictional material characteristics, ore compositions, manufactured products, sector distribution concepts and alternate-graphics briefs. Keep the visual grammar consistent across renderers.
+
+P19 introduces a provisional finite ore supply for Oblique Fling with a visible remaining count and separate temporary blockage indication. Only successful scheduled arrivals consume supply; existing initial setup, intervals, probabilities and field cap remain unchanged. Exhaustion stops intake without automatically ending the expedition. See PHYSICS_EXPERIMENTS.md P19 for the trial parameters.
