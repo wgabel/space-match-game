@@ -117,3 +117,5 @@ P12 layout correction: reserve squares occupy a compact vertical stack above the
 P17: tapping a rough rock damages it instead of selecting it. Strong active contact can also crack it; the final hit releases existing raw materials only if all output placements are legal. Pixel glints, cracks and debris convey state without gameplay text. Existing mineral drag/fling interactions are unchanged.
 
 P18: visually distinguish named ore deposits through matrix colors and mineral inclusions that identify exact contents. Preserve two-hit interaction and existing icons; Pyronite uses a dark-red palette. Optional settings help presents actual ore and manufacturing names. No gameplay text or popups.
+
+Use [ITEM_REFERENCE.md](ITEM_REFERENCE.md#8-graphics-agent-contract) when redesigning any item artwork, icons, states or alternate renderer. Preserve family/stage recognizability, matching collider/pivot and text-free gameplay.
