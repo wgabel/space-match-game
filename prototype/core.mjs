@@ -69,10 +69,8 @@ function rockContact(a,b){
 }
 class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));return items.slice(1).every((b,i)=>all.every(p=>ids.has(p.id)||!rockBlocks(p,items[i],b)));}}
 
-class FlingPolicy {canJoin(a,b,maxTier){return a.family===b.family&&a.family!=="Fuel"&&a.tier===b.tier&&a.tier<maxTier;}}
-
 class Session {
- constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.policy=mode==="line"?new LinePolicy():new FlingPolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
+ constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.linePolicy=new LinePolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
  subscribe(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  emit(type,data={}){for(const fn of this.listeners)fn({type,...data});}
  attackDelay(){return this.cfg.attackMin+this.hazardRng.next()*(this.cfg.attackMax-this.cfg.attackMin);}
@@ -104,23 +102,78 @@ class Session {
  definitionFor(p){return this.catalog.definition(p.members[0].definitionId);}
  snapshot(){return {mode:this.mode,level:this.level,levelName:LEVELS[this.level].name,intake:{height:this.cfg.intakeHeight,animation:this.cfg.dropAnimation,interval:this.cfg.spawnEvery,capacity:this.cfg.maxFieldItems,remaining:Math.max(0,this.nextSpawn-this.time)},items:this.items.map(p=>({...p,stability:p.expiresAtTick===undefined?null:Math.max(0,(p.expiresAtTick-this.tickIndex)/(p.expiresAtTick-p.createdAtTick))})),cargo:this.cargo.map(p=>p&&({...p})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,tickIndex:this.tickIndex,partialLifetime:this.mode==="fling"?this.cfg.partialLifetime:0,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.definitionFor(p).value:0),0),stats:{...this.stats}};}
  result(ok,reason=""){if(!ok)this.emit("rejected",{reason});return {ok,reason};}
- matching(items){return items.length===3&&new Set(items.map(p=>p.id)).size===3&&items.every(p=>p.family===items[0].family&&p.tier===items[0].tier&&p.tier<this.cfg.prices.length&&p.family!=="Fuel");}
- preview(ids){if(this.mode!=="line")return false;const a=ids.map(id=>this.get(id));if(!a.length||a.some(p=>!p)||new Set(ids).size!==ids.length||a.some(p=>p.family!==a[0].family||p.tier!==a[0].tier)||a[0].tier===this.cfg.prices.length||a[0].family==="Fuel")return false;return this.policy.canMerge(a,this.items);}
- // Both interaction modes use this transformation after their eligibility checks.
- refine(ids,position,family,tier,velocity={vx:0,vy:0}){
-  const out=this.spawn(position.x,position.y,family,tier+1);
-  Object.assign(out,{vx:velocity.vx,vy:velocity.vy,shotActive:!!velocity.shotActive});
-  this.stats.merges++;this.emit("merged",{ids,item:{...out}});return out;
+ // Line preview and commit use the same ranked resolver as physical contacts.
+ linePlan(ids){
+  if(this.status!=="running"||this.mode!=="line"||!ids.length||ids.length>3||new Set(ids).size!==ids.length)return null;
+  const a=ids.map(id=>this.get(id));
+  if(a.some(p=>!p||p.members.length!==1)||!this.linePolicy.canMerge(a,this.items))return null;
+  return this.catalog.resolveGroups(a);
  }
- merge(ids){if(this.status!=="running"||this.mode!=="line"||ids.length!==3)return this.result(false,"Unavailable");const a=ids.map(id=>this.get(id));if(a.some(p=>!p)||!this.matching(a)||!this.policy.canMerge(a,this.items))return this.result(false,"Blocked or incompatible merge");const last=a[2];this.items=this.items.filter(p=>!ids.includes(p.id));this.refine(ids,last,last.family,last.tier);return this.result(true);}
+ preview(ids){
+  const plan=this.linePlan(ids);
+  return !!plan&&(ids.length===3?plan.kind==="complete":plan.kind==="partial");
+ }
+ // Candidate geometry is checked before consuming input or allocating IDs.
+ fits(body,others){
+  const {x,y,r}=body;
+  return x>=r&&x<=this.cfg.width-r&&y>=r&&y<=this.cfg.height-r&&!others.some(o=>rockContact(body,o));
+ }
+ *placementCandidates(template,position,angle=0){
+  const {r}=template;
+  const at=(x,y)=>({...template,x:Math.max(r,Math.min(this.cfg.width-r,x)),y:Math.max(r,Math.min(this.cfg.height-r,y))});
+  yield at(position.x,position.y);
+  for(let ring=1;ring<=3;ring++)for(let step=0;step<16;step++){
+   const a=angle+(step===0?0:Math.ceil(step/2)*(step%2?1:-1)*Math.PI/8);
+   const distance=ring*(2*this.cfg.radius+2);
+   yield at(position.x+Math.cos(a)*distance,position.y+Math.sin(a)*distance);
+  }
+ }
+ openPlacement(template,position,others,angle=0){
+  for(const candidate of this.placementCandidates(template,position,angle))if(this.fits(candidate,others))return candidate;
+  return null;
+ }
+ // Live P5b supports one output and at most one original leftover. The
+ // general resolver can describe more; the live adapter must not drop extras.
+ completePlacement(plan,position,others,members,angle=0){
+  if(plan.kind!=="complete"||plan.outputs.length!==1||plan.leftovers.length>1)throw Error("Unsupported live recipe plan");
+  const def=this.catalog.definition(plan.outputs[0]),r=this.cfg.radius;
+  const output={family:def.family,tier:def.tier,units:1,r};
+  const leftover=members.find(m=>plan.leftovers.includes(m.id));
+  if(plan.leftovers.length&&!leftover)throw Error("Missing original leftover");
+  for(const product of this.placementCandidates(output,position,angle)){
+   if(!this.fits(product,others))continue;
+   if(!leftover)return {product};
+   const ld=this.catalog.definition(leftover.definitionId);
+   const remainder=this.openPlacement({family:ld.family,tier:ld.tier,units:1,r},product,[...others,product],angle);
+   if(remainder)return {product,remainder,leftover};
+  }
+  return null;
+ }
+ // Both interaction modes commit the output definition selected by the resolver.
+ refine(ids,position,definitionId,velocity={vx:0,vy:0},recipeId){
+  const def=this.catalog.definition(definitionId);
+  const out=this.spawn(position.x,position.y,def.family,def.tier);
+  Object.assign(out,{vx:velocity.vx,vy:velocity.vy,shotActive:!!velocity.shotActive});
+  this.stats.merges++;this.emit("merged",{ids,recipeId,item:{...out}});return out;
+ }
+ merge(ids){
+  if(ids.length!==3)return this.result(false,"Unavailable");
+  const plan=this.linePlan(ids);
+  if(plan?.kind!=="complete")return this.result(false,"Blocked or incompatible merge");
+  const a=ids.map(id=>this.get(id)),others=this.items.filter(p=>!ids.includes(p.id));
+  const placement=this.completePlacement(plan,a[2],others,a.flatMap(p=>p.members));
+  if(!placement)return this.result(false,"No space for recipe output");
+  this.items=others;this.refine(ids,placement.product,plan.outputs[0],undefined,plan.recipeId);
+  return this.result(true);
+ }
  // A partial merge is one physical body representing two unrefined units.
  // Merge impacts dissipate momentum; drift is independent of shot velocity.
- join(p,q){
+ join(p,q,plan){
   const carrier=p.shotActive!==q.shotActive?(p.shotActive?p:q):Math.hypot(p.vx,p.vy)>=Math.hypot(q.vx,q.vy)?p:q;
   const other=carrier===p?q:p;
   const mp=this.bodyMass(p),mq=this.bodyMass(q),sum=mp+mq;
   const members=[...p.members,...q.members].sort((a,b)=>a.id-b.id);
-  const total=members.length,partial=total===2;
+  const partial=plan.kind==="partial";
   const retention=partial?this.cfg.mergeRetention:this.cfg.completedMergeRetention;
   let vx=(p.vx*mp+q.vx*mq)/sum*retention;
   let vy=(p.vy*mp+q.vy*mq)/sum*retention;
@@ -130,29 +183,30 @@ class Session {
   // another merge or failed-contact breakup without a new player shot.
   const velocity={vx,vy,shotActive:partial&&Math.hypot(vx,vy)>=this.cfg.shotMinSpeed};
   const position={x:(p.x+q.x)/2,y:(p.y+q.y)/2};
-  if(total===2){
+  const others=this.items.filter(a=>a!==p&&a!==q);
+  const angle=Math.atan2(other.y-carrier.y,other.x-carrier.x);
+  if(partial){
+   const placed=this.openPlacement({family:carrier.family,tier:carrier.tier,units:2,r:this.cfg.radius*1.22},position,others,angle);
+   if(!placed)return false;
    this.items=this.items.filter(a=>a.id!==other.id);
-   Object.assign(carrier,position,velocity,{units:2,members:Object.freeze(members),r:this.cfg.radius*1.22});
-   carrier.x=Math.max(carrier.r,Math.min(this.cfg.width-carrier.r,carrier.x));
-   carrier.y=Math.max(carrier.r,Math.min(this.cfg.height-carrier.r,carrier.y));
+   Object.assign(carrier,placed,velocity,{members:Object.freeze(members)});
    if(this.cfg.partialLifetime>0){
     carrier.createdAtTick=this.tickIndex;
     carrier.expiresAtTick=this.tickIndex+Math.ceil(this.cfg.partialLifetime/this.cfg.dt);
    }
-   this.emit("joined",{ids:[p.id,q.id],item:{...carrier}});return;
+   this.emit("joined",{ids:[p.id,q.id],item:{...carrier}});return true;
   }
-  this.items=this.items.filter(a=>a.id!==p.id&&a.id!==q.id);
-  if(total===4){
-   // Pair + pair consumes three units, retaining the fourth as a single.
-   Object.assign(other,{units:1,members:Object.freeze([members[3]]),r:this.cfg.radius,shotActive:false,vx:0,vy:0});this.clearStability(other);this.items.push(other);
-   // Separate the remainder from the newly refined body before the next contact.
-   const separation=2*this.cfg.radius+2;
-   const angle=Math.atan2(other.y-carrier.y,other.x-carrier.x);
-   const candidates=[angle,angle+Math.PI/2,angle-Math.PI/2,angle+Math.PI];
-   position.x=carrier.x;position.y=carrier.y;
-   for(const a of candidates){const x=position.x+Math.cos(a)*separation,y=position.y+Math.sin(a)*separation;if(x>=other.r&&x<=this.cfg.width-other.r&&y>=other.r&&y<=this.cfg.height+other.r){other.x=x;other.y=y;break;}}
+  // Prefer the legacy contact midpoint (carrier center for pair + pair).
+  // Commit only after product and original remainder both fit.
+  const placement=this.completePlacement(plan,plan.leftovers.length?carrier:position,others,members,angle);
+  if(!placement)return false;
+  this.items=others;
+  if(placement.leftover){
+   Object.assign(other,placement.remainder,{members:Object.freeze([placement.leftover]),shotActive:false,vx:0,vy:0});
+   this.clearStability(other);this.items.push(other);
   }
-  this.refine([p.id,q.id],position,p.family,p.tier,velocity);
+  this.refine([p.id,q.id],placement.product,plan.outputs[0],velocity,plan.recipeId);
+  return true;
  }
  nudge(id){const p=this.get(id);if(this.status!=="running"||this.mode!=="line"||!p)return this.result(false,"Unavailable");const a=this.rng.next()*Math.PI*2;p.vx+=Math.cos(a)*95;p.vy+=Math.sin(a)*95;this.stats.nudges++;return this.result(true);}
  // Pull is measured in logical coordinates, opposite to the shot direction.
@@ -262,8 +316,8 @@ class Session {
     const a=preferred+(step===0?0:Math.ceil(step/2)*(step%2?1:-1)*Math.PI/8);
     const distance=r*(1.15+ring*1.3);
     const candidate={...member.source,units:1,members:Object.freeze([member.instance]),r,x:x+Math.cos(a)*distance,y:y+Math.sin(a)*distance};
-    if(candidate.x<r||candidate.x>this.cfg.width-r||candidate.y<r||candidate.y>=this.cfg.height-r)continue;
-    if(others.some(o=>rockContact(candidate,o))||placements.some(o=>rockContact(candidate,o.body)))continue;
+    // Scatter remains strictly above the quota entrance.
+    if(candidate.y>=this.cfg.height-r||!this.fits(candidate,others)||placements.some(o=>rockContact(candidate,o.body)))continue;
     placed={...member,body:candidate,angle:a};
    }
    if(!placed)return false;
@@ -307,7 +361,8 @@ class Session {
   if(this.mode!=="fling"||this.status!=="running"||sourceId===targetId)return null;
   const a=this.get(sourceId),b=this.get(targetId);if(!a||!b)return null;
   if(this.expiredPartial(a)||this.expiredPartial(b))return "bounce";
-  if(this.policy.canJoin(a,b,this.cfg.prices.length))return a.units+b.units===2?"partial":"complete";
+  const plan=this.catalog.resolve(a,b);
+  if(plan.kind!=="failed")return plan.kind;
   return a.units>1||b.units>1?"scatter":"bounce";
  }
  contacts(){
@@ -315,7 +370,15 @@ class Session {
   for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){
    const p=a[i],q=a[j],hit=rockContact(p,q);if(!hit)continue;
    if(this.mode==="fling"&&(p.shotActive||q.shotActive)&&!this.expiredPartial(p)&&!this.expiredPartial(q)){
-    if(this.policy.canJoin(p,q,this.cfg.prices.length)){this.join(p,q);return;}
+    const plan=this.catalog.resolve(p,q);
+    if(plan.kind!=="failed"){
+     if(!this.join(p,q,plan)){
+      // A compatible but congested contact does not demerge or consume inputs.
+      this.bounce(p,q,hit);p.shotActive=q.shotActive=false;
+      this.emit("mergeBlocked",{x:(p.x+q.x)/2,y:(p.y+q.y)/2});
+     }
+     return;
+    }
     this.failedContact(p,q,hit);return;
    }
    this.bounce(p,q,hit);
