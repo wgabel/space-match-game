@@ -171,7 +171,7 @@ class Session {
  playtestReport(){
   const s=this.snapshot(),round=x=>Math.round(x*100)/100,m=this.metrics;
   const inputs=Object.entries(m.reactorInputs).map(([id,count])=>{const d=this.catalog.definition(Number(id));return {item:d.name,count};});
-  const outputs=Object.entries(m.recipeOutputs).map(([id,count])=>({recipeId:Number(id),count}));
+  const outputs=Object.entries(m.recipeOutputs).map(([id,count])=>({recipeId:Number(id),product:this.catalog.recipeGuide.find(r=>r.id===Number(id)).outputs.map(o=>o.name).join(' + '),count}));
   return {version:1,seed:this.seed,centerDrop:!!this.cfg.centerDrop,mode:this.mode,recipeMode:this.cfg.recipeMode,level:s.level,partialLifetime:s.partialLifetime,
    seconds:round(s.time),status:s.status,reason:s.reason||null,energy:round(s.energy),hull:round(s.hull),breach:s.breach,
    quota:{required:s.quota.required,delivered:s.quota.delivered,wrong:s.quota.wrong},
