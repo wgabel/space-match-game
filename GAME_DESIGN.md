@@ -136,3 +136,7 @@ See [ORE_SYSTEM.md](ORE_SYSTEM.md) for user-confirmed A03 principles and propose
 ## Direct-contact recipe system (A04 draft)
 
 See [RECIPE_SYSTEM.md](RECIPE_SYSTEM.md) for proposed starter recipes, exact unordered inputs, branching semi-merges, highest-ranked compound completion, preserved leftovers and failed-contact demerge/scatter and target restoration. No dedicated crafting machine or separate crafting mode is required. Earlier illustrative fuel/engine recipes are not commitments. Legacy prototype behavior remains unchanged until replacement is validated.
+
+### P11 experimental commercial cargo presentation
+
+For the oblique prototype only, commercial cargo is a visible physical bin entered via a top-wall fling aperture instead of a slot grid. Count-based capacity and automatic sale are unchanged; contents occupy free continuous positions and settle under gravity, cannot merge, and can be retrieved. This is a layout/interaction experiment, not approval of volume-based capacity or removal of operational reserve. See PHYSICS_EXPERIMENTS.md P11. Compact settings and unchanged skill behavior are requirements.
