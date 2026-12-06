@@ -82,8 +82,25 @@ function bindCatalog(definitions,recipes){
    outputs:[...r.output].flatMap(([id,n])=>Array(n).fill(id))})): [];
   return options.length?{kind:"partial",options}:{kind:"failed",members:all.map(i=>i.id)};
  }
+ // Batch attraction uses the same ranked definitions, but may consume several
+ // disjoint triples. Outputs never re-enter this original-input pool.
+ function resolveBatch(members){
+  if(!Array.isArray(members)||new Set(members.map(m=>m.id)).size!==members.length)fail("Invalid batch members");
+  let remaining=members.slice().sort(compareItems);
+  for(const m of remaining)definition(m.definitionId);
+  const completed=[];
+  for(const r of bound.filter(r=>r.targetId===undefined)){
+   while(subset(r.input,counts(remaining.map(m=>m.definitionId)))){
+    const consumed=[...r.input].flatMap(([id,n])=>remaining.filter(m=>m.definitionId===id).slice(0,n).map(m=>m.id)).sort((a,b)=>a-b);
+    const used=new Set(consumed);
+    completed.push({recipeId:r.id,consumed,outputs:[...r.output].sort((a,b)=>a[0]-b[0]).flatMap(([id,n])=>Array(n).fill(id))});
+    remaining=remaining.filter(m=>!used.has(m.id));
+   }
+  }
+  return {completed,leftovers:remaining.map(m=>m.id)};
+ }
  const resolve=(left,right,options)=>resolveGroups([left,right],options);
- return Object.freeze({definition,resolve,resolveGroups});
+ return Object.freeze({definition,resolve,resolveGroups,resolveBatch});
 }
 class ItemFixture {
  #catalog;#bodies=new Map();#stored=new Map();#nextItem=1;#nextBody=1;#settled=null;#canPlace;#enabled;
