@@ -1,6 +1,31 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Gravity batches: independent slots, stable original identities, ranked recipes.
+ {
+ const make=()=>createSession({mode:"gravity",seed:8,config:{initialCount:0,quotaCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000,drift:0}});
+ const s=make(),input=["Fe","Fe","C","C","C","Cu","Fe"];
+ const bodies=input.map((f,i)=>s.spawn(160+18*Math.cos(i),190+18*Math.sin(i),f));
+ const old=bodies.map(p=>p.members[0].id);
+ assert(s.placeGravity(160,190).ok&&s.gravityPoints[0].ids.length===7,"tap captures nearby originals");
+ assert(!s.route(bodies[0].id,"cargo").ok,"captured item cannot route");
+ assert(s.placeGravity(160,190).ok&&s.gravityPoints[1].ids.length===0&&!s.placeGravity(300,300).ok,"overlap exclusive and two slots");
+ for(let i=0;i<48;i++)s.tick();
+ assert(s.gravityPoints.length===0&&s.items.length===3&&s.items.some(p=>p.family==="Steel")&&s.items.some(p=>p.family==="Fuel"),"two recipes in one batch");
+ assert(s.items.filter(p=>old.includes(p.members[0].id)).length===1,"exactly one original leftover");
+ assert(s.playtestReport().gravity.bestBatch===2&&!s.placeGravity(100,100).ok,"batch metric and recharge");
+ for(let i=0;i<90;i++)s.tick();
+ assert(s.placeGravity(100,100).ok,"slot recharges");
+ const cap=make();for(let i=0;i<12;i++)cap.spawn(180+Math.cos(i)*20,200+Math.sin(i)*20,"Fe");
+ cap.placeGravity(180,200);assert(cap.gravityPoints[0].ids.length===9,"capacity enforced");
+ for(let i=0;i<48;i++)cap.tick();
+ assert(cap.items.length===6&&cap.playtestReport().gravity.bestBatch===3,"three merges without recursive refinement");
+ const empty=make(),left=empty.spawn(120,120,"Cu");empty.placeGravity(120,120);for(let i=0;i<48;i++)empty.tick();
+ assert(empty.get(left.id)===left&&left.gravityPoint===undefined,"unmatched body released intact");
+ const a=createSession({mode:"gravity",seed:42}),b=createSession({mode:"gravity",seed:42});
+ for(const game of [a,b]){game.placeGravity(120,150);game.placeGravity(250,220);for(let i=0;i<150;i++)game.tick();}
+ assert(JSON.stringify(a.snapshot())===JSON.stringify(b.snapshot()),"gravity replay deterministic");
+ }
  // First salvage experiment: guaranteed target, stable identity, no projectile momentum.
  {
  const make=()=>createSession({mode:"fling",config:{recipeMode:"salvage",initialCount:0,partialLifetime:20,quotaCount:0}});
