@@ -71,6 +71,48 @@ if(typeof Image==='function')for(const [key,data] of Object.entries(pixelSpriteD
  const image=new Image();image.src='data:image/png;base64,'+data;pixelSprites.set(key,image);
 }
 function pixelSpriteKey(part){return ['Fe','Cu','C','Engine'].includes(part.family)&&part.tier>=2?part.family+'2':part.family;}
+// Inverse-map destination pixel centers to source texels. No interpolated colors.
+function rasterizeSprite(source,m,x,y,w,h){
+ const corners=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([u,v])=>[m.a*u+m.c*v+m.e,m.b*u+m.d*v+m.f]);
+ const left=Math.floor(Math.min(...corners.map(p=>p[0]))),top=Math.floor(Math.min(...corners.map(p=>p[1])));
+ const width=Math.ceil(Math.max(...corners.map(p=>p[0])))-left,height=Math.ceil(Math.max(...corners.map(p=>p[1])))-top;
+ const det=m.a*m.d-m.b*m.c;if(!width||!height||Math.abs(det)<1e-8)return null;
+ const pixels=new Uint8ClampedArray(width*height*4),src=source.data;
+ for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+  const dx=left+i+.5-m.e,dy=top+j+.5-m.f;
+  const u=((m.d*dx-m.c*dy)/det-x)/w,v=((-m.b*dx+m.a*dy)/det-y)/h;
+  if(u<0||u>=1||v<0||v>=1)continue;
+  const k=(Math.floor(v*source.height)*source.width+Math.floor(u*source.width))*4;
+  if(src[k+3]<128)continue;
+  const q=(j*width+i)*4;pixels[q]=src[k];pixels[q+1]=src[k+1];pixels[q+2]=src[k+2];pixels[q+3]=255;
+ }
+ return {left,top,width,height,pixels};
+}
+// Decode once per source. Reuse a small scratch surface, never read back the field.
+const spriteSources=new WeakMap();
+let spriteScratch=null;
+function spriteSource(image){
+ if(spriteSources.has(image))return spriteSources.get(image);
+ const surface=document.createElement('canvas');
+ surface.width=image.naturalWidth;surface.height=image.naturalHeight;
+ const c=surface.getContext('2d',{willReadFrequently:true});
+ c.imageSmoothingEnabled=false;c.drawImage(image,0,0);
+ const source=c.getImageData(0,0,surface.width,surface.height);
+ spriteSources.set(image,source);return source;
+}
+function drawRasterSprite(ctx,image,x,y,w,h){
+ const result=rasterizeSprite(spriteSource(image),ctx.getTransform(),x,y,w,h);
+ if(!result)return;
+ if(!spriteScratch){const surface=document.createElement('canvas');surface.width=64;surface.height=64;spriteScratch={surface,context:surface.getContext('2d')};}
+ const {surface,context}=spriteScratch;
+ if(surface.width<result.width)surface.width=result.width;
+ if(surface.height<result.height)surface.height=result.height;
+ const pixels=context.createImageData(result.width,result.height);pixels.data.set(result.pixels);
+ context.putImageData(pixels,0,0);
+ // Identity-transform copy preserves binary edges, source colors, clip and opacity.
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(surface,0,0,result.width,result.height,result.left,result.top,result.width,result.height);ctx.restore();
+}
 function drawPixelPart(ctx,part,poly,r,dx,dy){
  const image=pixelSprites.get(pixelSpriteKey(part));
  if(!image?.complete||!image.naturalWidth||!image.naturalHeight)return false;
@@ -79,7 +121,7 @@ function drawPixelPart(ctx,part,poly,r,dx,dy){
  const sw=Math.max(1,Math.round(image.naturalWidth*scale)),sh=Math.max(1,Math.round(image.naturalHeight*scale));
  ctx.imageSmoothingEnabled=false;
  // Rasterize sprite bounds onto the logical pixel grid before magnification.
- ctx.drawImage(image,Math.round((left+right)*r/2-sw/2+dx),Math.round((top+bottom)*r/2-sh/2+dy),sw,sh);
+ drawRasterSprite(ctx,image,Math.round((left+right)*r/2-sw/2+dx),Math.round((top+bottom)*r/2-sh/2+dy),sw,sh);
  return true;
 }
 function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMotion=false,visualOnly=false}={}){
