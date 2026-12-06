@@ -1,6 +1,27 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // First salvage experiment: guaranteed target, stable identity, no projectile momentum.
+ {
+ const make=()=>createSession({mode:"fling",config:{recipeMode:"salvage",initialCount:0,partialLifetime:20,quotaCount:0}});
+ for(const order of [["Fe","Cu"],["Cu","Fe"]]){
+  const s=make(),engine=s.spawn(180,200,"Engine"),id=engine.id,old=engine.members[0].id;
+  assert(!s.shotPreview(id,-80,0)&&!s.fling(id,-80,0).ok&&s.recipeOptions(id)[0].missing.length===2,"target cannot launch and shows both ingredients");
+  for(const family of order){
+   const ingot=s.spawn(200,200,family,2);engine.vx=2;engine.vy=3;
+   assert(s.contactPreview(ingot.id,id)===(engine.units===1?"partial":"complete"),"target contact preview");
+   s.fling(ingot.id,-80,0);s.contacts();
+   assert(s.items.length===1&&s.get(id)===engine&&engine.x===180&&engine.y===200&&engine.vx===2&&engine.vy===3,"target identity position and motion retained");
+   if(engine.units===2)assert(engine.members[0].id===old&&engine.expiresAtTick===undefined&&!engine.launchable&&!s.route(id,"cargo").ok,"attachment preserves original engine without timer or routing");
+  }
+  assert(engine.tier===2&&!engine.restorationTarget&&engine.members[0].id!==old&&!engine.launchable,"completed engine uses new instance");
+  assert(s.route(id,"cargo",0).ok&&s.snapshot().value===18,"restored engine sold through cargo");
+ }
+ const s=make(),engine=s.spawn(180,200,"Engine"),ingot=s.spawn(200,200,"Fe",2),original=[engine.members[0].id,ingot.members[0].id];
+ s.fling(ingot.id,-80,0);s.contacts();const wrong=s.spawn(200,200,"C");s.fling(wrong.id,-80,0);s.contacts();
+ assert(s.items.length===3&&s.get(engine.id).members[0].id===original[0]&&s.get(engine.id).x===180&&s.items.some(p=>p.members[0].id===original[1]),"wrong contact releases attachment while retaining target");
+ const natural=createSession({mode:"fling",config:{recipeMode:"salvage"}});assert(natural.items.some(p=>p.restorationTarget)&&natural.items.some(p=>p.family==="Fe"&&p.tier===2),"guaranteed scenario");
+ }
  // Playtest metrics count successful actions only and never mutate the run.
  {
  const s=createSession({mode:"line",seed:81,config:{recipeMode:"direct",initialCount:0,quotaCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000}});

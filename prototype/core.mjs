@@ -22,12 +22,15 @@ const ROCK_SHAPES={
  Steel:[[-1,-.65],[-.65,-1],[.75,-1],[1,-.65],[1,.65],[.75,1],[-.65,1],[-1,.65]],
  Fe2:[[-1,-.65],[-.75,-1],[.75,-1],[1,-.65],[1,1],[-1,1]],
  Cu2:[[-1,-.65],[-.65,-1],[.65,-1],[1,-.65],[1,.65],[.65,1],[-.65,1],[-1,.65]],
- C2:[[-.5,-1],[.5,-1],[1,-.5],[1,.5],[.5,1],[-.5,1],[-1,.5],[-1,-.5]]
+ C2:[[-.5,-1],[.5,-1],[1,-.5],[1,.5],[.5,1],[-.5,1],[-1,.5],[-1,-.5]],
+ Engine:[[-1,-.5],[-.55,-.8],[.65,-.8],[1,-.45],[1,.45],[.65,.8],[-.55,.8],[-1,.5]],
+ Engine2:[[-1,-.5],[-.55,-.8],[.65,-.8],[1,-.45],[1,.45],[.65,.8],[-.55,.8],[-1,.5]]
 };
 function rockPieces(item){
  const parts=item.parts??Array.from({length:item.units===2?2:1},()=>item);
  const shapes=parts.map(p=>ROCK_SHAPES[p.shape??p.family]??ROCK_SHAPES.Fe);
  // Each original member contributes its own outline; order matches rendering.
+ if(item.restorationTarget&&shapes.length===2)return [shapes[0],shapes[1].map(([x,y])=>[x*.3+.5,y*.3-.25])];
  return shapes.length===2?shapes.map((shape,i)=>shape.map(([x,y])=>[x*.75+(i===0?-.25:.25),y*.75+(i===0?-.25:.25)])):shapes;
 }
 function worldPieces(item){return rockPieces(item).map(poly=>poly.map(([x,y])=>({x:item.x+x*item.r,y:item.y+y*item.r})));}
@@ -75,7 +78,7 @@ function rockContact(a,b){
 class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));return items.slice(1).every((b,i)=>all.every(p=>ids.has(p.id)||!rockBlocks(p,items[i],b)));}}
 
 class Session {
- constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};if(!["legacy","mixed","direct"].includes(this.cfg.recipeMode))throw Error("Invalid recipe mode");this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.seed=seed;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.linePolicy=new LinePolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};this.metrics={drops:0,blockedDrops:0,blockedMerges:0,processorFuel:0,energyRestored:0,energyWasted:0,reactorInputs:{},recipeOutputs:{},peakBodies:this.cfg.initialCount,peakCargo:0,attacks:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
+ constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};if(!["legacy","mixed","direct","salvage"].includes(this.cfg.recipeMode))throw Error("Invalid recipe mode");if(this.cfg.recipeMode==="salvage"&&mode!=="fling")throw Error("Salvage requires fling mode");this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.seed=seed;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.linePolicy=new LinePolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};this.metrics={drops:0,blockedDrops:0,blockedMerges:0,processorFuel:0,energyRestored:0,energyWasted:0,reactorInputs:{},recipeOutputs:{},peakBodies:this.cfg.initialCount,peakCargo:0,attacks:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);if(this.cfg.recipeMode==="salvage"&&this.cfg.initialCount>0){this.spawn(180,275,"Engine");this.spawn(70,270,"Fe",2);this.spawn(290,270,"Cu",2);this.metrics.peakBodies=this.items.length;}}
  subscribe(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  emit(type,data={}){for(const fn of this.listeners)fn({type,...data});}
  attackDelay(){return this.cfg.attackMin+this.hazardRng.next()*(this.cfg.attackMax-this.cfg.attackMin);}
@@ -83,8 +86,9 @@ class Session {
  #newMember(definitionId){return Object.freeze({id:this.nextMemberId++,definitionId});}
  // Shared immutable geometry/presentation projection from original definitions.
  bodyForm(members){
-  const parts=Object.freeze(members.map(m=>{const d=this.catalog.definition(m.definitionId);return Object.freeze({family:d.family,tier:d.tier,shape:d.shape});}));
-  return {family:parts[0].family,tier:parts[0].tier,parts,units:parts.length,r:this.cfg.radius*(parts.length===2?1.22:1)};
+  const defs=members.map(m=>this.catalog.definition(m.definitionId));
+  const parts=Object.freeze(defs.map(d=>Object.freeze({family:d.family,tier:d.tier,shape:d.shape})));
+  return {family:parts[0].family,tier:parts[0].tier,parts,units:parts.length,launchable:defs.every(d=>d.launchable),restorationTarget:defs.some(d=>d.target===true),r:this.cfg.radius*(defs[0].launchable===false?1.5:parts.length===2?1.22:1)};
  }
  spawn(x,y,family,tier=1,units=1){
   family=family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)];
@@ -131,7 +135,7 @@ class Session {
  linePlan(ids){
   if(this.status!=="running"||this.mode!=="line"||!ids.length||ids.length>3||new Set(ids).size!==ids.length)return null;
   const a=ids.map(id=>this.get(id));
-  if(a.some(p=>!p||p.members.length!==1)||!this.linePolicy.canMerge(a,this.items))return null;
+  if(a.some(p=>!p||!p.launchable||p.members.length!==1)||!this.linePolicy.canMerge(a,this.items))return null;
   return this.catalog.resolveGroups(a);
  }
  preview(ids){
@@ -161,8 +165,8 @@ class Session {
  // general resolver can describe more; the live adapter must not drop extras.
  completePlacement(plan,position,others,members,angle=0){
   if(plan.kind!=="complete"||plan.outputs.length!==1||plan.leftovers.length>1)throw Error("Unsupported live recipe plan");
-  const def=this.catalog.definition(plan.outputs[0]),r=this.cfg.radius;
-  const output={...this.bodyForm([{definitionId:def.id}]),r};
+  const def=this.catalog.definition(plan.outputs[0]);
+  const output=this.bodyForm([{definitionId:def.id}]);
   const leftover=members.find(m=>plan.leftovers.includes(m.id));
   if(plan.leftovers.length&&!leftover)throw Error("Missing original leftover");
   for(const product of this.placementCandidates(output,position,angle)){
@@ -193,6 +197,8 @@ class Session {
  // A partial merge is one physical body representing two unrefined units.
  // Merge impacts dissipate momentum; drift is independent of shot velocity.
  join(p,q,plan){
+  const target=p.restorationTarget?p:q.restorationTarget?q:null;
+  if(target)return this.restoreTarget(target,target===p?q:p,plan);
   const carrier=p.shotActive!==q.shotActive?(p.shotActive?p:q):Math.hypot(p.vx,p.vy)>=Math.hypot(q.vx,q.vy)?p:q;
   const other=carrier===p?q:p;
   const mp=this.bodyMass(p),mq=this.bodyMass(q),sum=mp+mq;
@@ -232,11 +238,32 @@ class Session {
   this.refine([p.id,q.id],placement.product,plan.outputs[0],velocity,plan.recipeId);
   return true;
  }
+ // Target recipes retain the physical target ID and never inherit shot velocity.
+ restoreTarget(target,other,plan){
+  const others=this.items.filter(p=>p!==target&&p!==other);
+  const old=target.members.find(m=>this.catalog.definition(m.definitionId).target===true);
+  const members=[old,...[...target.members,...other.members].filter(m=>m!==old).sort((a,b)=>a.id-b.id)];
+  const ids=[target.id,other.id];
+  if(plan.kind==="partial"){
+   const shape=this.bodyForm(members),placed={...shape,x:target.x,y:target.y};
+   if(!this.fits(placed,others))return false;
+   this.items=this.items.filter(p=>p!==other);
+   Object.assign(target,shape,{members:Object.freeze(members),shotActive:false});
+   this.clearStability(target);this.emit("joined",{ids,item:{...target}});return true;
+  }
+  if(plan.outputs.length!==1||plan.leftovers.length)throw Error("Unsupported restoration output");
+  const shape=this.bodyForm([{definitionId:plan.outputs[0]}]);
+  if(!this.fits({...shape,x:target.x,y:target.y},others))return false;
+  this.items=this.items.filter(p=>p!==other);
+  Object.assign(target,shape,{members:Object.freeze([this.#newMember(plan.outputs[0])]),shotActive:false});
+  this.clearStability(target);this.stats.merges++;this.metrics.recipeOutputs[plan.recipeId]=(this.metrics.recipeOutputs[plan.recipeId]??0)+1;
+  this.emit("merged",{ids,recipeId:plan.recipeId,item:{...target}});return true;
+ }
  nudge(id){const p=this.get(id);if(this.status!=="running"||this.mode!=="line"||!p)return this.result(false,"Unavailable");const a=this.rng.next()*Math.PI*2;p.vx+=Math.cos(a)*95;p.vy+=Math.sin(a)*95;this.stats.nudges++;return this.result(true);}
  // Pull is measured in logical coordinates, opposite to the shot direction.
  shotPreview(id,dx,dy){
   const p=this.get(id),d=Math.hypot(dx,dy);
-  if(this.status!=="running"||this.mode!=="fling"||!p||this.expiredPartial(p)||!Number.isFinite(d)||d<this.cfg.minPull)return null;
+  if(this.status!=="running"||this.mode!=="fling"||!p||!p.launchable||this.expiredPartial(p)||!Number.isFinite(d)||d<this.cfg.minPull)return null;
   const mass=this.cfg.massDependentLaunch?this.bodyMass(p):1;
   if(!Number.isFinite(mass)||mass<=0)return null;
   // Same pull produces the same impulse; heavier bodies accelerate less.
@@ -250,7 +277,7 @@ class Session {
  }
  locate(id){const p=this.get(id);if(p)return {p,source:this.items,index:this.items.indexOf(p),field:true};for(const source of [this.cargo,this.reserve]){const index=source.findIndex(p=>p?.id===id);if(index>=0)return {p:source[index],source,index,field:false};}return null;}
  remove(loc){if(loc.field)loc.source.splice(loc.index,1);else loc.source[loc.index]=null;}
- route(id,target,index){const loc=this.locate(id);if(this.status!=="running"||!loc)return this.result(false,"Item unavailable");const p=loc.p;if(p.units>1)return this.result(false,"Complete the 2/3 merge first");const def=this.definitionFor(p);const dest=target==="cargo"?this.cargo:target==="reserve"?this.reserve:null;let slot=index;if(dest){if(slot===undefined)slot=dest.findIndex(x=>!x);if(!Number.isInteger(slot)||slot<0||slot>=dest.length)return this.result(false,"Storage full");if(loc.source===dest&&loc.index===slot)return this.result(false,"Already stored");if(dest[slot]){if(target!=="cargo")return this.result(false,"Slot occupied");const old=dest[slot];this.remove(loc);this.returnToField(old);dest[slot]=p;}else{this.remove(loc);dest[slot]=p;}}
+ route(id,target,index){const loc=this.locate(id);if(this.status!=="running"||!loc)return this.result(false,"Item unavailable");const p=loc.p;if(p.units>1)return this.result(false,"Complete the 2/3 merge first");const def=this.definitionFor(p);const dest=target==="cargo"?this.cargo:target==="reserve"?this.reserve:null;let slot=index;if(dest){if(!def.routes.includes(target))return this.result(false,"Incompatible destination");if(slot===undefined)slot=dest.findIndex(x=>!x);if(!Number.isInteger(slot)||slot<0||slot>=dest.length)return this.result(false,"Storage full");if(loc.source===dest&&loc.index===slot)return this.result(false,"Already stored");if(dest[slot]){if(target!=="cargo")return this.result(false,"Slot occupied");const old=dest[slot];this.remove(loc);this.returnToField(old);dest[slot]=p;}else{this.remove(loc);dest[slot]=p;}}
  else if(target==="reactor"&&def.routes.includes("reactor")){this.remove(loc);const restored=Math.min(this.cfg.energyMax-this.energy,def.fuelEnergy);this.energy+=restored;this.metrics.energyRestored+=restored;this.metrics.energyWasted+=def.fuelEnergy-restored;this.metrics.reactorInputs[def.id]=(this.metrics.reactorInputs[def.id]??0)+1;}
  else if(target==="repair"&&def.routes.includes("repair")&&this.breach>0){this.remove(loc);this.breach=Math.max(0,this.breach-def.repairBreach);this.hull=Math.min(100,this.hull+def.repairHull);this.stats.repairs++;}
  else if(target==="processor"&&def.routes.includes("processor")){if(!this.processor){this.remove(loc);this.processor={family:p.family,members:p.members};}else if(this.processor.family!==p.family){this.remove(loc);this.processor=null;this.spawn(this.cfg.width/2,this.cfg.height-35,"Fuel");this.metrics.processorFuel++;}else return this.result(false,"Needs the other ingredient");}
@@ -330,18 +357,19 @@ class Session {
  releaseMembers(sources,x,y,angle,{expiry=false}={}){
   const before=sources.map(p=>({...p}));
   const total=before.reduce((n,p)=>n+p.units,0),others=this.items.filter(a=>!sources.includes(a));
-  const members=before.flatMap(source=>source.members.map((instance,i)=>({source,instance,first:i===0})));
+  const members=before.flatMap(source=>source.members.map((instance,i)=>({source,instance,first:i===0,target:this.catalog.definition(instance.definitionId).target===true}))).sort((a,b)=>Number(b.target)-Number(a.target));
   const r=this.cfg.radius;
   const placements=[];
   for(const [i,member] of members.entries()){
    const preferred=angle+Math.PI+2*Math.PI*i/total;
    let placed;
+   if(member.target){const body={...member.source,...this.bodyForm([member.instance]),members:Object.freeze([member.instance])};if(!this.fits(body,others))return false;placed={...member,body,angle:preferred};}
    for(let ring=0;ring<4&&!placed;ring++)for(let step=0;step<16&&!placed;step++){
     const a=preferred+(step===0?0:Math.ceil(step/2)*(step%2?1:-1)*Math.PI/8);
     const distance=r*(1.15+ring*1.3);
-    const candidate={...member.source,...this.bodyForm([member.instance]),members:Object.freeze([member.instance]),r,x:x+Math.cos(a)*distance,y:y+Math.sin(a)*distance};
+    const candidate={...member.source,...this.bodyForm([member.instance]),members:Object.freeze([member.instance]),x:x+Math.cos(a)*distance,y:y+Math.sin(a)*distance};
     // Scatter remains strictly above the quota entrance.
-    if(candidate.y>=this.cfg.height-r||!this.fits(candidate,others)||placements.some(o=>rockContact(candidate,o.body)))continue;
+    if(candidate.y>=this.cfg.height-candidate.r||!this.fits(candidate,others)||placements.some(o=>rockContact(candidate,o.body)))continue;
     placed={...member,body:candidate,angle:a};
    }
    if(!placed)return false;
@@ -353,8 +381,8 @@ class Session {
   const mass=placements.reduce((n,a)=>n+this.bodyMass(a.body),0);
   // Timed breakup has a small authored separation impulse even at rest.
   const speed=Math.min(this.cfg.flingMaxSpeed,Math.max(expiry?this.cfg.expiryScatterSpeed:0,Math.sqrt(2*energy/mass)*this.cfg.scatterRetention));
-  const bodies=placements.map(({source,first,body,angle})=>{
-   const out={...body,id:!expiry&&first?source.id:this.nextId++,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,shotActive:false};
+  const bodies=placements.map(({source,first,body,angle,target})=>{
+   const out={...body,id:!expiry&&first?source.id:this.nextId++,vx:target?source.vx:Math.cos(angle)*speed,vy:target?source.vy:Math.sin(angle)*speed,shotActive:false};
    this.clearStability(out);return out;
   });
   this.items=[...others,...bodies];
@@ -390,7 +418,7 @@ class Session {
  // Scatter can be blocked by placement at actual contact.
  contactPreview(sourceId,targetId){
   if(this.mode!=="fling"||this.status!=="running"||sourceId===targetId)return null;
-  const a=this.get(sourceId),b=this.get(targetId);if(!a||!b)return null;
+  const a=this.get(sourceId),b=this.get(targetId);if(!a||!b||!a.launchable)return null;
   if(this.expiredPartial(a)||this.expiredPartial(b))return "bounce";
   const plan=this.catalog.resolve(a,b);
   if(plan.kind!=="failed")return plan.kind;
