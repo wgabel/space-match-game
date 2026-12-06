@@ -1,5 +1,10 @@
 import {createSession,CFG,rockPieces,rockHit} from './core.mjs';
-const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d'),mode=document.querySelector('#mode'),level=document.querySelector('#level'),help=document.querySelector('#help'),stability=document.querySelector('#stability'),recipeMode=document.querySelector('#recipes');
+// Draw at the game's fixed logical resolution, then explicitly upscale to
+// physical display pixels. The simulation never depends on screen density.
+const screenCanvas=document.querySelector('#game'),screenCtx=screenCanvas.getContext('2d');
+const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+canvas.width=360;canvas.height=620;
+const mode=document.querySelector('#mode'),level=document.querySelector('#level'),help=document.querySelector('#help'),stability=document.querySelector('#stability'),recipeMode=document.querySelector('#recipes');
 let W=360;const H=620,top=65;
 const compactHeight=306,compactGroundTop=32,rail=48;
 const compact=()=>!!game?.cfg.centerDrop;
@@ -33,7 +38,30 @@ function activeZones(){
   .map(z=>!compact()?z:z.target==='reserve'?{...z,x:W+4,y:36+z.index*34,w:30,h:30}:z);
 }
 const zoneAt=p=>activeZones().find(z=>inside(p,z));
-function pos(e){const r=canvas.getBoundingClientRect();const scale=Math.min(r.width/viewWidth(),r.height/viewHeight());return {x:(e.clientX-r.left-(r.width-viewWidth()*scale)/2)/scale-offsetX(),y:(e.clientY-r.top-(r.height-viewHeight()*scale)/2)/scale};}
+// Prefer exact integer magnification in physical pixels, not CSS pixels.
+// A viewport smaller than the logical frame uses a nearest-neighbor fit.
+function pixelViewport(r,dpr,w,h){
+ const pixelWidth=Math.max(1,Math.round(r.width*dpr)),pixelHeight=Math.max(1,Math.round(r.height*dpr));
+ const fit=Math.min(pixelWidth/w,pixelHeight/h),scale=fit>=1?Math.floor(fit):fit;
+ const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
+ return {pixelWidth,pixelHeight,width,height,x:Math.floor((pixelWidth-width)/2),y:Math.floor((pixelHeight-height)/2),scale};
+}
+function currentViewport(){
+ const r=screenCanvas.getBoundingClientRect(),dpr=typeof devicePixelRatio==='number'&&devicePixelRatio>0?devicePixelRatio:1;
+ return {r,...pixelViewport(r,dpr,viewWidth(),viewHeight())};
+}
+function pos(e){
+ const v=currentViewport(),r=v.r;
+ return {x:((e.clientX-r.left)*v.pixelWidth/Math.max(r.width,1)-v.x)*viewWidth()/v.width-offsetX(),y:((e.clientY-r.top)*v.pixelHeight/Math.max(r.height,1)-v.y)*viewHeight()/v.height};
+}
+function presentFrame(){
+ const v=currentViewport();
+ if(screenCanvas.width!==v.pixelWidth)screenCanvas.width=v.pixelWidth;
+ if(screenCanvas.height!==v.pixelHeight)screenCanvas.height=v.pixelHeight;
+ screenCtx.imageSmoothingEnabled=false;
+ screenCtx.fillStyle='#111820';screenCtx.fillRect(0,0,v.pixelWidth,v.pixelHeight);
+ screenCtx.drawImage(canvas,v.x,v.y,v.width,v.height);
+}
 function cargoItemAt(p,s){if(!s.cargoBin)return null;const b=binRect();if(!inside(p,b))return null;return s.cargo.filter(a=>a?.cargoPose).sort((a,b)=>a.cargoPose.y-b.cargoPose.y||a.id-b.id).reverse().find(a=>{const c=cargoCap(a,s);return Math.abs(p.x-c.x)<=c.r+3&&p.y>=Math.max(b.y+1,c.y-c.r)-3&&p.y<=Math.min(b.y+b.h-3,c.y-c.r*.22)+3&&c.y-c.r*.22>=b.y+1&&c.y-c.r<=b.y+b.h-3;})??null;}
 function itemAt(p,s){const z=zoneAt(p);if(z?.target==='cargo'||z?.target==='reserve')return s[z.target][z.index];if(compact()&&inside(p,binRect()))return cargoItemAt(p,s);if(p.y<fieldClipTop()||p.y>fieldFloor())return null;const items=[...fieldOrder(s)].reverse();if(game.cfg.centerDrop){return items.find(a=>{const pose=dropPose(a,s),local=obliqueLocalPoint(a,p,groundY(a.y)-pose.height,pose);return rockHit(a,local.x,local.y);})??items.find(a=>rockHit(a,p.x,(p.y-groundTop())/depth(),4));}return items.find(a=>rockHit(a,p.x,p.y-top))??items.find(a=>rockHit(a,p.x,p.y-top,5));}
 function itemPos(id,s){const a=s.items.find(a=>a.id===id);if(a)return {x:a.x,y:spriteY(a,s)};for(const target of ['cargo','reserve']){const i=s[target].findIndex(a=>a?.id===id);if(i>=0){if(compact()&&target==='cargo'){const c=cargoCap(s.cargo[i],s);return c?{x:c.x,y:Math.max(binRect().y+1,c.y-c.r*.55)}:null;}const z=activeZones().find(z=>z.target===target&&z.index===i);return z?{x:z.x+z.w/2,y:z.y+z.h/2}:null;}}return null;}
@@ -79,11 +107,11 @@ class GestureController{
  }
 }
 const gestures=new GestureController();
-canvas.addEventListener('pointerdown',e=>{if(!game)return;canvas.setPointerCapture(e.pointerId);gestures.down(pos(e),e.pointerId,game.snapshot());});
-canvas.addEventListener('pointermove',e=>{if(game)gestures.move(pos(e),e.pointerId,game.snapshot());});
-canvas.addEventListener('pointerup',e=>{if(game)gestures.up(pos(e),e.pointerId,game.snapshot());});
-canvas.addEventListener('pointercancel',()=>gestures.reset());
-canvas.addEventListener('lostpointercapture',()=>gestures.reset());
+screenCanvas.addEventListener('pointerdown',e=>{if(!game)return;screenCanvas.setPointerCapture(e.pointerId);gestures.down(pos(e),e.pointerId,game.snapshot());});
+screenCanvas.addEventListener('pointermove',e=>{if(game)gestures.move(pos(e),e.pointerId,game.snapshot());});
+screenCanvas.addEventListener('pointerup',e=>{if(game)gestures.up(pos(e),e.pointerId,game.snapshot());});
+screenCanvas.addEventListener('pointercancel',()=>gestures.reset());
+screenCanvas.addEventListener('lostpointercapture',()=>gestures.reset());
 function start(){if(mode.value==='gravity')recipeMode.value='direct';else if(mode.value==='oblique'&&['salvage','mixed'].includes(recipeMode.value))recipeMode.value='direct';else if(recipeMode.value==='salvage')mode.value='fling';game=createSession({mode:mode.value==='oblique'?'fling':mode.value,level:Number(level.value),seed:42,config:{partialLifetime:Number(stability.value),recipeMode:recipeMode.value,centerDrop:mode.value==='oblique',...(mode.value==='oblique'?{width:560}: {})}});W=game.cfg.width;canvas.width=viewWidth();canvas.height=viewHeight();gestures.reset();gestures.selected=null;transfers=[];presentation.reset();obliqueMotion.reset();if(compact())obliqueMotion.sample(game.items,game.time);feedback='';chuteFlash={};acc=0;game.subscribe(e=>{presentation.observe(e,performance.now(),groundTop(),depth());if(compact()){if(e.item&&(e.type==='merged'||e.type==='joined'))obliqueMotion.kick(e.item,game.time,e.type==='merged'?.85:.55);const target=e.type==='quotaDelivered'||e.type==='quotaRejected'||e.type==='quotaWrong'?'quota':e.target;if(target&&['reactor','repair','cargo','quota'].includes(target))chuteFlash[target]={at:performance.now(),bad:e.type==='chuteRejected'||e.type==='quotaRejected'||e.type==='quotaWrong'};}if(e.type==='routed'&&game.cfg.centerDrop&&['reactor','repair','cargo'].includes(e.target))feedback=e.target==='reactor'?'REACTOR REFUELED':e.target==='repair'?'HULL REPAIRED':'CARGO STORED';else if(e.type==='chuteRejected')feedback='CHUTE REJECTED — ITEM RETAINED';else if(e.type==='attack')feedback='PIRATE ATTACK — repair hull';else if(e.type==='rejected')feedback=e.reason;else if(e.type==='gravityBurst')feedback=e.count?e.count+' MERGE'+(e.count===1?'':'S')+'!  ·  '+e.captured+' GATHERED':'NO RECIPE — ITEMS RELEASED';else if(e.type==='merged')feedback='MADE '+(e.item.family==='Engine'?'RESTORED ENGINE':e.item.family==='Steel'?'STEEL':e.item.family==='Fuel'?'FUEL CELL':e.item.family+' '+e.item.tier);else if(e.type==='mergeBlocked')feedback='NO SPACE — ITEMS RETAINED';else if(e.type==='joined')feedback='2/3 — KEEP GOING';else if(e.type==='partialExpired')feedback='MERGE EXPIRED — ITEMS RELEASED';else if(e.type==='quotaDelivered')feedback=e.delivered===e.required?'QUOTA COMPLETE — CHUTE CLOSED':'QUOTA DELIVERY ACCEPTED';else if(e.type==='quotaRejected'){feedback='QUOTA REJECTED — ITEM RETAINED';}else if(e.type==='quotaWrong')feedback='WRONG SHOT — ITEM RETAINED · FINE';else if(e.type==='failedContact'){feedback=e.scattered?'MERGE BROKEN — ITEMS SCATTERED':'INCOMPATIBLE — BOUNCE';}else return;feedbackUntil=performance.now()+1500;});help.textContent=mode.value==='oblique'?'Ore drops into the center and bounces. Fling carbon or fuel left into the reactor; fling iron right into the repair chute when damaged. Fling complete items up into cargo; drag stored items back to the field. Reserve remains at the side. The processor is removed from this mode.':mode.value==='gravity'?'Tap the field to place gravity points. Drag individual items to cargo, reactor or repair. Two points recharge independently; gather several recipes per burst.':mode.value==='line'?'Draw through 3 compatible ores. Tap to nudge. Drag to machines or cargo.':'Pull back within the field to shoot. Heavier items need a longer pull. Drag to a machine or cargo slot to transfer. Wrong impacts bounce or scatter partial merges.';if(game.mode!=='gravity'&&game.cfg.recipeMode!=='legacy')help.textContent+=' Fe+Fe+C makes steel. C+C+Cu makes fuel. Select a partial for recipe hints.';if(game.cfg.recipeMode==='salvage')help.textContent+=' Hit the damaged engine with an iron ingot and a copper ingot. Sell the restored engine in cargo. The engine cannot be flung.';if(game.mode==='fling'&&game.cfg.partialLifetime>0)help.textContent+=' Partial merges expire after 20s.';help.textContent+=' Only required items pass the quota chute; three wrong active shots into it end the run.';}
 const fullscreenButton=document.querySelector('#fullscreen');
 if(fullscreenButton)fullscreenButton.onclick=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen();return;}await document.documentElement.requestFullscreen();if(typeof screen!=='undefined'&&screen.orientation?.lock)await screen.orientation.lock('landscape');}catch{/* Browser may refuse fullscreen/orientation; manual rotation still works. */}};
@@ -164,7 +192,7 @@ function drawRecipeDock(options){
   if(option.outputs[0])drawMineral(ctx,option.outputs[0],x,y+24,9,{visualOnly:true,reducedMotion:true});
  });
 }
-function draw(now){rect(0,0,viewWidth(),viewHeight(),'#192128');if(!game){return;}ctx.save();ctx.translate(offsetX(),0);const s=game.snapshot(),q=s.quota,floor=fieldFloor();
+function drawScene(now){ctx.imageSmoothingEnabled=false;rect(0,0,viewWidth(),viewHeight(),'#192128');if(!game){return;}ctx.save();ctx.translate(offsetX(),0);const s=game.snapshot(),q=s.quota,floor=fieldFloor();
  if(compact()){drawVisualHud(s);
  }else{
   text('ENERGY '+Math.ceil(s.energy)+'%',7,14);text('HULL '+Math.ceil(s.hull)+'%',188,14);rect(7,20,165,8,'#374653');rect(7,20,165*s.energy/100,8,'#77c6a5');rect(188,20,165,8,'#374653');rect(188,20,165*s.hull/100,8,s.breach?'#e27164':'#77c6a5');text(s.breach?'PIRATES — repair demand: '+s.breach+' iron units':'LEVEL '+s.level+' · '+s.levelName.toUpperCase()+'  •  '+Math.floor(s.time)+'s',7,45,11,s.breach?'#ff9383':'#aab9c5');
@@ -256,4 +284,5 @@ function draw(now){rect(0,0,viewWidth(),viewHeight(),'#192128');if(!game){return
  transfers=transfers.filter(t=>now-t.at<200);for(const t of transfers){const f=Math.max(0,Math.min(1,(now-t.at)/200));ctx.fillStyle='#8fd7ff';ctx.beginPath();ctx.arc(t.from.x+(t.to.x-t.from.x)*f,t.from.y+(t.to.y-t.from.y)*f,6,0,Math.PI*2);ctx.fill();}
  if(!compact()&&now<feedbackUntil&&feedback){rect(40,fieldTop()+8,280,23,'#18212c');text(feedback,180,fieldTop()+24,11,'#ffcaaa','center');}
  if(compact()&&s.status==='ended'){ctx.strokeStyle='#e27164';ctx.lineWidth=3;ctx.strokeRect(1,groundTop()+1,W-2,fieldFloor()-groundTop()-2);}else if(s.status==='ended'){rect(18,204,324,174,'#101820','#8d9fab');text('RUN ENDED',180,230,19,'#fff','center');text(s.reason,180,252,13,'#ffcaaa','center');text('Company quota: '+q.delivered+'/'+q.required,180,274,12,'#e4c782','center');text('Cargo sold: '+s.grossSale+'  |  Fines: '+s.penalty,180,297,13,'#dce6ee','center');text('Net earnings: '+s.payout+' credits',180,323,16,s.payout<0?'#ffcaaa':'#8fe0bc','center');text('Press Start / restart to try again',180,350,11,'#bdc9d1','center');}ctx.restore();}
+function draw(now){drawScene(now);presentFrame();}
 function loop(now){acc+=Math.min(.1,(now-(last||now))/1000);last=now;while(acc>=CFG.dt){if(game){game.tick();if(compact())obliqueMotion.sample(game.items,game.time);}acc-=CFG.dt;}draw(now);requestAnimationFrame(loop);}requestAnimationFrame(loop);
