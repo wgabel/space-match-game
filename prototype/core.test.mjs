@@ -8,6 +8,7 @@ function checks(createSession,assert){
  const expected=[[101,"Ferron"],[102,"Voltrium"],[103,"Pyronite"],[111,"Ferron plate"],[112,"Conductor"],[113,"Pyronite core"],[201,"Duranox alloy"],[202,"Flux cell"]];
  for(const [id,name] of expected)assert(s.catalog.definition(id).name===name,"fictional name on stable definition "+id);
  assert(s.catalog.deposits.length===5&&Object.isFrozen(s.catalog.deposits),"five immutable deposits");
+ assert(s.catalog.recipeGuide.find(r=>r.id===1004).outputs[0].name==='Duranox alloy'&&s.catalog.recipeGuide.find(r=>r.id===1004).inputs[0].count===2,'catalog guide matches actual recipe');
  for(const [id,name,primary,bonus] of [[401,"Gravelspar","Fe",false],[402,"Voltraspar","Cu",false],[403,"Cindervex","C",false],[404,"Ferravex","Fe",true],[405,"Keldros","Cu",true]]){
   const d=s.catalog.oreFor(primary,bonus);
   assert(d.id===id&&d.name===name&&d.tier===1&&!d.launchable&&!d.routes.length&&d.mass===3,"named deposit "+name);
