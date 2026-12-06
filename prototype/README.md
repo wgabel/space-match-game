@@ -49,3 +49,7 @@ Choose **Oblique Fling · center drop** and Start. The logical plane is unchange
 ### P10 pixel art and side chutes
 
 All modes use the approved cropped pixel sprites. In **Oblique Fling · center drop**, pull back and release to shoot carbon/fuel into the left reactor opening; shoot iron into the right repair opening when damaged. The right opening is closed when no repair is needed. Wrong items and incomplete compounds bounce back intact. The bottom quota chute, cargo, reserve and optional processor remain. The older flat modes retain their original reactor/repair drop zones. This experiment does not yet change the recipes or add new guidance beyond the existing hints.
+
+### P11 compact oblique view and cargo
+
+The game defaults to **Oblique Fling**. Open **Game settings & help** to change the setup or view the report, and press Start / restart to collapse settings. Fling a finished item upward through the top cargo opening. Stored objects fall and settle into the visible shared bin; no grid. The eight-item capacity remains, and a full bin rejects deliveries intact. Drag a stored item from the bin back onto the field to retrieve it. Reserve and optional processor remain below the field. Other modes keep their old cargo slots. The physics and screen layout remain experimental.
