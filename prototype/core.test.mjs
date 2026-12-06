@@ -1,6 +1,14 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Landscape profile widens the logical plane; side and cargo holes follow config.
+ {
+ const s=createSession({mode:'fling',config:{width:560,centerDrop:true,recipeMode:'direct',initialCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000}});
+ assert(s.cargoBin().left===224&&s.cargoBin().right===336,'wide cargo aperture follows center');
+ const p=s.spawn(280,35,'Fe');s.fling(p.id,0,80);for(let i=0;i<100;i++)s.tick();assert(s.cargo.includes(p),'wide cargo delivery');
+ const c=s.spawn(525,196,'Fe');s.breach=2;s.hull=60;s.fling(c.id,-60,0);for(let i=0;i<30;i++)s.tick();assert(!s.get(c.id)&&s.stats.repairs===1,'wide repair wall');
+ }
+
  // Top aperture and deterministic free cargo pile (no merging in storage).
  {
  const make=()=>createSession({mode:"fling",config:{centerDrop:true,recipeMode:"direct",initialCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000,quotaCount:0}});
