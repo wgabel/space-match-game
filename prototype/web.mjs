@@ -2,15 +2,22 @@ import {createSession,CFG,rockPieces,rockHit} from './core.mjs';
 const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d'),mode=document.querySelector('#mode'),level=document.querySelector('#level'),help=document.querySelector('#help'),stability=document.querySelector('#stability'),recipeMode=document.querySelector('#recipes');
 const W=360,H=620,top=65;
 const zones=[{target:'reactor',x:5,y:462,w:112,h:47},{target:'processor',x:124,y:462,w:112,h:47},{target:'repair',x:243,y:462,w:112,h:47},...Array.from({length:8},(_,index)=>({target:'cargo',index,x:6+(index%8)*44,y:535,w:40,h:35})),...Array.from({length:3},(_,index)=>({target:'reserve',index,x:123+index*44,y:579,w:40,h:34}))];
-import {drawMineral,createPresentationEffects} from './presentation.mjs';
+import {drawMineral,createPresentationEffects,obliqueDropPose,drawGroundShadow} from './presentation.mjs';
 const reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 const presentation=createPresentationEffects({reducedMotion});
 let game=null,frame=0,last=0,acc=0,feedback='',feedbackUntil=0,transfers=[];
+// Keep the quota floor and machinery HUD at their original screen positions.
+const depth=()=>game?.cfg.centerDrop ? .65 : 1;
+const groundTop=()=>top+CFG.height*(1-depth());
+const groundY=y=>groundTop()+y*depth();
+const dropPose=(a,s)=>game.cfg.centerDrop?obliqueDropPose(a,s.time,reducedMotion):{height:0,squash:1};
+const spriteY=(a,s)=>groundY(a.y)-dropPose(a,s).height;
+const fieldOrder=s=>game.cfg.centerDrop?[...s.items].sort((a,b)=>a.y-b.y||a.id-b.id):s.items;
 const inside=(p,z)=>p.x>=z.x&&p.x<=z.x+z.w&&p.y>=z.y&&p.y<=z.y+z.h;
 const zoneAt=p=>zones.find(z=>!(z.target==='processor'&&(game?.mode==='gravity'||['direct','salvage'].includes(game?.cfg.recipeMode)))&&inside(p,z));
 function pos(e){const r=canvas.getBoundingClientRect();const scale=Math.min(r.width/W,r.height/H);return {x:(e.clientX-r.left-(r.width-W*scale)/2)/scale,y:(e.clientY-r.top-(r.height-H*scale)/2)/scale};}
-function itemAt(p,s){const z=zoneAt(p);if(z?.target==='cargo'||z?.target==='reserve')return s[z.target][z.index];if(p.y<top||p.y>top+CFG.height)return null;const items=[...s.items].reverse();return items.find(a=>rockHit(a,p.x,p.y-top))??items.find(a=>rockHit(a,p.x,p.y-top,5));}
-function itemPos(id,s){const a=s.items.find(a=>a.id===id);if(a)return {x:a.x,y:a.y+top};for(const target of ['cargo','reserve']){const i=s[target].findIndex(a=>a?.id===id);if(i>=0){const z=zones.find(z=>z.target===target&&z.index===i);return {x:z.x+z.w/2,y:z.y+z.h/2};}}return null;}
+function itemAt(p,s){const z=zoneAt(p);if(z?.target==='cargo'||z?.target==='reserve')return s[z.target][z.index];if(p.y<top||p.y>top+CFG.height)return null;const items=[...fieldOrder(s)].reverse();if(game.cfg.centerDrop){return items.find(a=>rockHit(a,p.x,a.y+(p.y-spriteY(a,s))/(.82*dropPose(a,s).squash)))??items.find(a=>rockHit(a,p.x,(p.y-groundTop())/depth(),4));}return items.find(a=>rockHit(a,p.x,p.y-top))??items.find(a=>rockHit(a,p.x,p.y-top,5));}
+function itemPos(id,s){const a=s.items.find(a=>a.id===id);if(a)return {x:a.x,y:spriteY(a,s)};for(const target of ['cargo','reserve']){const i=s[target].findIndex(a=>a?.id===id);if(i>=0){const z=zones.find(z=>z.target===target&&z.index===i);return {x:z.x+z.w/2,y:z.y+z.h/2};}}return null;}
 class GestureController{
  constructor(){this.reset();this.selected=null;}
  reset(){this.g=null;}
@@ -45,7 +52,7 @@ class GestureController{
   else if(!g.moved){if(game.mode==='gravity'&&g.field)game.placeGravity(p.x,p.y-top);else if(game.mode==='line')game.nudge(item);else this.selected=this.selected===item?null:item;}
   else if(z&&g.ids.length===1)this.deliver(item,z,s);
   else if(game.mode==='fling'&&g.field){
-   game.fling(item,p.x-g.start.x,p.y-g.start.y);this.selected=null;
+   game.fling(item,p.x-g.start.x,(p.y-g.start.y)/depth());this.selected=null;
   }
   else if(g.ids.length===1&&!s.items.some(a=>a.id===item)&&p.y>=top&&p.y<=top+CFG.height){game.route(item,'field');this.selected=null;}
   else if(game.mode==='line'&&g.ids.length===3)game.merge(g.ids);
@@ -58,7 +65,7 @@ canvas.addEventListener('pointermove',e=>{if(game)gestures.move(pos(e),e.pointer
 canvas.addEventListener('pointerup',e=>{if(game)gestures.up(pos(e),e.pointerId,game.snapshot());});
 canvas.addEventListener('pointercancel',()=>gestures.reset());
 canvas.addEventListener('lostpointercapture',()=>gestures.reset());
-function start(){if(mode.value==='gravity')recipeMode.value='direct';else if(recipeMode.value==='salvage')mode.value='fling';game=createSession({mode:mode.value,level:Number(level.value),seed:42,config:{partialLifetime:Number(stability.value),recipeMode:recipeMode.value}});gestures.reset();gestures.selected=null;transfers=[];presentation.reset();feedback='';acc=0;game.subscribe(e=>{presentation.observe(e,performance.now(),top);if(e.type==='attack')feedback='PIRATE ATTACK — repair hull';else if(e.type==='rejected')feedback=e.reason;else if(e.type==='gravityBurst')feedback=e.count?e.count+' MERGE'+(e.count===1?'':'S')+'!  ·  '+e.captured+' GATHERED':'NO RECIPE — ITEMS RELEASED';else if(e.type==='merged')feedback='MADE '+(e.item.family==='Engine'?'RESTORED ENGINE':e.item.family==='Steel'?'STEEL':e.item.family==='Fuel'?'FUEL CELL':e.item.family+' '+e.item.tier);else if(e.type==='mergeBlocked')feedback='NO SPACE — ITEMS RETAINED';else if(e.type==='joined')feedback='2/3 — KEEP GOING';else if(e.type==='partialExpired')feedback='MERGE EXPIRED — ITEMS RELEASED';else if(e.type==='quotaDelivered')feedback=e.delivered===e.required?'QUOTA COMPLETE — CHUTE CLOSED':'QUOTA DELIVERY ACCEPTED';else if(e.type==='quotaRejected'){feedback='QUOTA REJECTED — ITEM RETAINED';}else if(e.type==='quotaWrong')feedback='WRONG SHOT — ITEM RETAINED · FINE';else if(e.type==='failedContact'){feedback=e.scattered?'MERGE BROKEN — ITEMS SCATTERED':'INCOMPATIBLE — BOUNCE';}else return;feedbackUntil=performance.now()+1500;});help.textContent=mode.value==='gravity'?'Tap the field to place gravity points. Drag individual items to cargo, reactor or repair. Two points recharge independently; gather several recipes per burst.':mode.value==='line'?'Draw through 3 compatible ores. Tap to nudge. Drag to machines or cargo.':'Pull back within the field to shoot. Heavier items need a longer pull. Drag to a machine or cargo slot to transfer. Wrong impacts bounce or scatter partial merges.';if(game.mode!=='gravity'&&game.cfg.recipeMode!=='legacy')help.textContent+=' Fe+Fe+C makes steel. C+C+Cu makes fuel. Select a partial for recipe hints.';if(game.cfg.recipeMode==='salvage')help.textContent+=' Hit the damaged engine with an iron ingot and a copper ingot. Sell the restored engine in cargo. The engine cannot be flung.';if(game.mode==='fling'&&game.cfg.partialLifetime>0)help.textContent+=' Partial merges expire after 20s.';help.textContent+=' Only required items pass the quota chute; three wrong active shots into it end the run.';}
+function start(){if(mode.value==='gravity')recipeMode.value='direct';else if(mode.value==='oblique'&&recipeMode.value==='salvage')recipeMode.value='direct';else if(recipeMode.value==='salvage')mode.value='fling';game=createSession({mode:mode.value==='oblique'?'fling':mode.value,level:Number(level.value),seed:42,config:{partialLifetime:Number(stability.value),recipeMode:recipeMode.value,centerDrop:mode.value==='oblique'}});gestures.reset();gestures.selected=null;transfers=[];presentation.reset();feedback='';acc=0;game.subscribe(e=>{presentation.observe(e,performance.now(),groundTop(),depth());if(e.type==='attack')feedback='PIRATE ATTACK — repair hull';else if(e.type==='rejected')feedback=e.reason;else if(e.type==='gravityBurst')feedback=e.count?e.count+' MERGE'+(e.count===1?'':'S')+'!  ·  '+e.captured+' GATHERED':'NO RECIPE — ITEMS RELEASED';else if(e.type==='merged')feedback='MADE '+(e.item.family==='Engine'?'RESTORED ENGINE':e.item.family==='Steel'?'STEEL':e.item.family==='Fuel'?'FUEL CELL':e.item.family+' '+e.item.tier);else if(e.type==='mergeBlocked')feedback='NO SPACE — ITEMS RETAINED';else if(e.type==='joined')feedback='2/3 — KEEP GOING';else if(e.type==='partialExpired')feedback='MERGE EXPIRED — ITEMS RELEASED';else if(e.type==='quotaDelivered')feedback=e.delivered===e.required?'QUOTA COMPLETE — CHUTE CLOSED':'QUOTA DELIVERY ACCEPTED';else if(e.type==='quotaRejected'){feedback='QUOTA REJECTED — ITEM RETAINED';}else if(e.type==='quotaWrong')feedback='WRONG SHOT — ITEM RETAINED · FINE';else if(e.type==='failedContact'){feedback=e.scattered?'MERGE BROKEN — ITEMS SCATTERED':'INCOMPATIBLE — BOUNCE';}else return;feedbackUntil=performance.now()+1500;});help.textContent=mode.value==='oblique'?'Ore drops into the center and bounces. The field has no conveyor drift. Pull back to fling; drag to cargo or machinery.':mode.value==='gravity'?'Tap the field to place gravity points. Drag individual items to cargo, reactor or repair. Two points recharge independently; gather several recipes per burst.':mode.value==='line'?'Draw through 3 compatible ores. Tap to nudge. Drag to machines or cargo.':'Pull back within the field to shoot. Heavier items need a longer pull. Drag to a machine or cargo slot to transfer. Wrong impacts bounce or scatter partial merges.';if(game.mode!=='gravity'&&game.cfg.recipeMode!=='legacy')help.textContent+=' Fe+Fe+C makes steel. C+C+Cu makes fuel. Select a partial for recipe hints.';if(game.cfg.recipeMode==='salvage')help.textContent+=' Hit the damaged engine with an iron ingot and a copper ingot. Sell the restored engine in cargo. The engine cannot be flung.';if(game.mode==='fling'&&game.cfg.partialLifetime>0)help.textContent+=' Partial merges expire after 20s.';help.textContent+=' Only required items pass the quota chute; three wrong active shots into it end the run.';}
 const reportBox=document.querySelector('#report');
  document.querySelector('#report-button').onclick=()=>{
   reportBox.value=game?JSON.stringify(game.playtestReport(),null,2):'Start a run first.';
@@ -71,17 +78,28 @@ function line(points,color,dash=[]){if(points.length<2)return;ctx.beginPath();ct
 function draw(now){rect(0,0,W,H,'#192128');if(!game){text('Choose a mode and press Start',180,280,16,'#dce6ee','center');return;}const s=game.snapshot();text('ENERGY '+Math.ceil(s.energy)+'%',7,14);text('HULL '+Math.ceil(s.hull)+'%',188,14);rect(7,20,165,8,'#374653');rect(7,20,165*s.energy/100,8,'#77c6a5');rect(188,20,165,8,'#374653');rect(188,20,165*s.hull/100,8,s.breach?'#e27164':'#77c6a5');text(s.breach?'PIRATES — repair demand: '+s.breach+' iron units':'LEVEL '+s.level+' · '+s.levelName.toUpperCase()+'  •  '+Math.floor(s.time)+'s',7,45,11,s.breach?'#ff9383':'#aab9c5');
  const q=s.quota; text('QUOTA '+q.family+' '+q.tier+'  '+q.delivered+'/'+q.required+'    ERRORS '+q.wrong+'/'+q.wrongLimit,7,58,11,q.open?'#e4c782':'#75e4b7');
  const floor=top+CFG.height;
- rect(0,top,W,CFG.height,'#202c35','#566a7a');
+ rect(0,groundTop(),W,CFG.height*depth(),'#202c35','#566a7a');
  ctx.save();ctx.beginPath();ctx.rect(0,top,W,CFG.height);ctx.clip();
  // The intake is part of the same playfield; dropping from above is a visual effect, not another wall.
+ if(s.centerDrop){
+  ctx.beginPath();ctx.ellipse(W/2,groundY(CFG.height/2),42,42*depth(),0,0,Math.PI*2);ctx.fillStyle='#293943';ctx.fill();ctx.strokeStyle='#526c7c';ctx.setLineDash([5,4]);ctx.stroke();ctx.setLineDash([]);
+  text('CENTER INTAKE',8,top+12,9,'#a6bbc9');text(s.items.length>=s.intake.capacity?'INTAKE FULL':'NEXT '+Math.ceil(s.intake.remaining)+'s',W-8,top+12,9,'#a6bbc9','right');
+ }else{
  rect(0,top,W,s.intake.height,'#293943');
  ctx.strokeStyle='#526c7c';ctx.lineWidth=1;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(0,top+s.intake.height);ctx.lineTo(W,top+s.intake.height);ctx.stroke();ctx.setLineDash([]);
  text('DROP AREA',8,top+12,9,'#a6bbc9');
  text(s.items.length>=s.intake.capacity?'INTAKE FULL':'NEXT '+Math.ceil(s.intake.remaining)+'s',W-8,top+12,9,'#a6bbc9','right');
+ }
  const aim=gestures.g;
  if(s.gravity)for(const p of s.gravity.points){const y=p.y+top;ctx.beginPath();ctx.arc(p.x,y,s.gravity.radius,0,Math.PI*2);ctx.fillStyle='rgba(117,223,183,.12)';ctx.fill();ctx.strokeStyle='#75dfb7';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(p.x,y,s.gravity.radius,-Math.PI/2,-Math.PI/2+2*Math.PI*p.progress);ctx.lineWidth=3;ctx.stroke();ctx.beginPath();ctx.arc(p.x,y,4,0,Math.PI*2);ctx.fillStyle='#b8ffe5';ctx.fill();text(p.blocked?'WAIT':p.count+'/'+s.gravity.capacity,p.x,y-12,10,'#b8ffe5','center');}
- const aimSource=game.mode==='fling'&&aim?.moved&&aim.field&&!zoneAt(aim.point)&&game.shotPreview(aim.ids[0],aim.point.x-aim.start.x,aim.point.y-aim.start.y)?aim.ids[0]:null;
- for(const a of s.items){
+ const aimSource=game.mode==='fling'&&aim?.moved&&aim.field&&!zoneAt(aim.point)&&game.shotPreview(aim.ids[0],aim.point.x-aim.start.x,(aim.point.y-aim.start.y)/depth())?aim.ids[0]:null;
+ if(s.centerDrop)for(const a of s.items)drawGroundShadow(ctx,a.x,groundY(a.y),a.r,dropPose(a,s).height,depth());
+ for(const a of fieldOrder(s)){
+  if(s.centerDrop){
+   const pose=dropPose(a,s),selected=gestures.g?.ids.includes(a.id)||gestures.selected===a.id;
+   if(selected){ctx.beginPath();ctx.ellipse(a.x,groundY(a.y),a.r+3,(a.r+3)*depth(),0,0,Math.PI*2);ctx.strokeStyle='#7bffce';ctx.lineWidth=1.5;ctx.stroke();}
+   ctx.save();ctx.translate(a.x,spriteY(a,s));ctx.scale(1,.82*pose.squash);drawMineral(ctx,a,0,0,a.r,{selected,hint:aimSource===null?null:game.contactPreview(aimSource,a.id),now,reducedMotion:true});ctx.restore();continue;
+  }
   const age=a.droppedAt===undefined?s.intake.animation:Math.max(0,s.time-a.droppedAt);
   const f=Math.min(1,age/s.intake.animation);
   if(f<1){ctx.save();ctx.globalAlpha=(1-f)*.45;ctx.fillStyle='#101820';ctx.beginPath();ctx.ellipse(a.x,a.y+top+4,a.r*.9,a.r*.5,0,0,Math.PI*2);ctx.fill();ctx.restore();}
@@ -91,7 +109,7 @@ function draw(now){rect(0,0,W,H,'#192128');if(!game){text('Choose a mode and pre
  }
  ctx.restore();
  if(s.gravity){rect(122,462,116,47,'#273946','#647788');text('GRAVITY POINTS',180,477,10,'#b8ffe5','center');s.gravity.slots.forEach((v,i)=>{const x=128+i*104/s.gravity.slots.length,w=100/s.gravity.slots.length;rect(x,482,w,18,v==='active'?'#557e73':v===0?'#377e61':'#46515b');text(v==='active'?'ACTIVE':v===0?'READY':v.toFixed(1)+'s',x+w/2,495,9,'#fff','center');});}
- rect(0,top,W,3,'#71818e');
+ rect(0,groundTop(),W,3,'#71818e');
  if(q.open){rect(0,floor-3,q.left,6,'#71818e');rect(q.right,floor-3,W-q.right,6,'#71818e');rect(q.left,floor-8,q.right-q.left,11,'#101820');rect(q.left,floor-8,3,11,'#e4c782');rect(q.right-3,floor-8,3,11,'#e4c782');text('▼ '+q.family+' '+q.tier,(q.left+q.right)/2,floor-12,10,'#e4c782','center');}else{rect(0,floor-3,W,6,'#71818e');text('QUOTA COMPLETE',180,floor-12,10,'#75e4b7','center');}
  for(const z of zones){if(z.target==='processor'&&(s.gravity||['direct','salvage'].includes(s.recipeMode)))continue;const a=z.target==='cargo'||z.target==='reserve'?s[z.target][z.index]:null;rect(z.x,z.y,z.w,z.h,z.target==='repair'&&s.breach?'#603b38':'#30404c','#647788');if(a)drawMineral(ctx,a,z.x+z.w/2,z.y+z.h/2,13,{now,reducedMotion});else if(z.target==='reactor') {text('REACTOR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text('C / Fuel',z.x+z.w/2,z.y+33,10,'#9cc9bb','center');}else if(z.target==='processor'){text('PROCESSOR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text(s.processor?'Needs '+(s.processor.family==='C'?'Cu':'C'):'C + Cu → Fuel',z.x+z.w/2,z.y+33,10,'#9cc9bb','center');}else if(z.target==='repair'){text('REPAIR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text(s.breach?'Fe · '+s.breach:'No damage',z.x+z.w/2,z.y+33,10,'#ecc6bd','center');}}
  text('CARGO '+s.cargo.filter(Boolean).length+'/'+s.cargo.length+'  ·  '+s.value+' credits  ·  Fines '+q.pendingFine,7,529);text('RESERVE',7,598);
@@ -123,13 +141,13 @@ function draw(now){rect(0,0,W,H,'#192128');if(!game){text('Choose a mode and pre
     line([points[0],center],'#7bc6ff',[6,4]);
     ctx.strokeStyle='#7bc6ff';ctx.lineWidth=2;ctx.strokeRect(destination.x+1,destination.y+1,destination.w-2,destination.h-2);
    }else if(game.mode==='fling'&&g.field){
-    const shot=game.shotPreview(g.ids[0],g.point.x-g.start.x,g.point.y-g.start.y);
+    const shot=game.shotPreview(g.ids[0],g.point.x-g.start.x,(g.point.y-g.start.y)/depth());
     if(shot){
      const origin=points[0],speed=Math.hypot(shot.vx,shot.vy),length=35+shot.power*135;
-     const end={x:origin.x+shot.vx/speed*length,y:origin.y+shot.vy/speed*length};
+     const end={x:origin.x+shot.vx/speed*length,y:origin.y+shot.vy/speed*length*depth()};
      const color=shot.power>.8?'#efb16b':'#75e4b7';
      ctx.save();ctx.beginPath();ctx.rect(0,top,W,CFG.height);ctx.clip();
-     line([origin,end],color,[6,4]);const angle=Math.atan2(shot.vy,shot.vx);
+     line([origin,end],color,[6,4]);const angle=Math.atan2(shot.vy*depth(),shot.vx);
      line([{x:end.x-12*Math.cos(angle-.45),y:end.y-12*Math.sin(angle-.45)},end,{x:end.x-12*Math.cos(angle+.45),y:end.y-12*Math.sin(angle+.45)}],color);
      rect(origin.x-22,origin.y+22,44,5,'#121b23');rect(origin.x-22,origin.y+22,44*shot.power,5,color);
      ctx.restore();
