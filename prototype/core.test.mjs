@@ -1,6 +1,25 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Side chutes in the oblique experiment use physical admission, not drag routing.
+ {
+ const make=()=>createSession({mode:"fling",config:{centerDrop:true,recipeMode:"direct",initialCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000,quotaCount:0}});
+ const s=make(),mid=s.cfg.height/2;s.energy=20;s.breach=2;s.hull=60;
+ const carbon=s.spawn(35,mid,"C"),iron=s.spawn(s.cfg.width-35,mid,"Fe");
+ assert(!s.route(carbon.id,"reactor").ok&&!s.route(iron.id,"repair").ok,"no direct routing into physical chutes");
+ s.fling(carbon.id,60,0);s.fling(iron.id,-60,0);
+ for(let i=0;i<30;i++)s.tick();
+ assert(!s.get(carbon.id)&&!s.get(iron.id)&&s.energy>20&&s.breach===1&&s.stats.repairs===1,"fling into both side chutes");
+ const bad=make(),c=bad.spawn(35,mid,"Cu"),closed=bad.spawn(bad.cfg.width-35,mid,"Fe"),outside=bad.spawn(35,30,"C");
+ bad.fling(c.id,60,0);bad.fling(closed.id,-60,0);bad.fling(outside.id,60,0);
+ for(let i=0;i<20;i++)bad.tick();
+ assert(bad.get(c.id)&&bad.get(closed.id)&&bad.get(outside.id)&&bad.stats.repairs===0,"wrong item, closed repair, solid wall retain items");
+ assert(c.vx>0&&closed.vx<0,"incorrect materials rebound");
+ const partial=make(),p=partial.spawn(35,mid,"C",1,2);partial.fling(p.id,60,0);for(let i=0;i<30;i++)partial.tick();
+ assert(partial.get(p.id)&&p.units===2,"partial rejected intact");
+ const multi=make();multi.energy=10;const a=multi.spawn(15,mid-20,"C"),b=multi.spawn(15,mid+20,"C");a.vx=b.vx=-300;multi.move(.01);assert(multi.items.length===0,"simultaneous admissions do not skip bodies");
+ }
+
  // Center-drop candidate circles can miss corners of irregular ore. Verify
  // real polygon contact under crowded deterministic seeded placements.
  for(let seed=1;seed<=30;seed++){
