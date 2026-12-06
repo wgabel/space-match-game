@@ -141,6 +141,8 @@ These are derived expectations, assuming every deposited rock is successfully br
 | Standard | 6 | 14 | 3 s | 20 |
 | Busy | 9 | 22 | 1.5 s | 40 |
 
+P19 provisional finite supply in default Oblique Fling: Training 24, Standard 40 and Busy 80 successful scheduled deposits **after** the initial arrivals (total potential arrivals 27, 46 and 89 respectively if setup succeeds). Blocked attempts do not consume supply. The probability table above remains unchanged; finite supply does not guarantee every mineral appears. Other comparison modes retain unlimited supply. Exhaustion does not automatically settle the run.
+
 The cap throttles intake; transactional extraction may produce more bodies than the intake cap. It does not delete already-owned resources. The current prototype is a starter asteroid field; no real sector map or distribution selector is implemented.
 
 ## 5. Manufacturing and restoration
