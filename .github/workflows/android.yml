@@ -1,0 +1,64 @@
+name: Android prototype APK
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'prototype/**'
+      - '.github/workflows/android.yml'
+      - '!**/*.md'
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'prototype/**'
+      - '.github/workflows/android.yml'
+      - '!**/*.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Verify Android toolchain
+        run: |
+          sdkmanager --version
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          gradle --version
+      - name: Verify shared game
+        run: |
+          node prototype/core.test.mjs
+          node prototype/item-contract.test.mjs
+          node prototype/build.mjs
+          node prototype/web.test.mjs
+      - name: Build Android APK
+        run: gradle -p android :app:assembleDebug --no-daemon
+      - name: Verify APK signature and bundled game
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          unzip -p "$apk" assets/index.html > packaged-game.html
+          cmp dist/space-match.html packaged-game.html
+          mkdir -p apk
+          cp "$apk" apk/space-match.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: space-match-android
+          path: apk/space-match.apk
+          if-no-files-found: error
