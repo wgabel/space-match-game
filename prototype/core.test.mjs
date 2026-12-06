@@ -1,6 +1,14 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Center-drop candidate circles can miss corners of irregular ore. Verify
+ // real polygon contact under crowded deterministic seeded placements.
+ for(let seed=1;seed<=30;seed++){
+  const s=createSession({seed,mode:"fling",level:3,config:{centerDrop:true,initialCount:0}});
+  for(let i=0;i<22;i++)assert(s.dropOre(),"central intake capacity");
+  assert(s.items.every((p,i)=>s.items.slice(i+1).every(q=>!rockContact(p,q))),"central drop polygon clearance seed "+seed);
+ }
+
  // Center intake: deterministic legal landing positions, static ground, existing fling.
  {
  const make=()=>createSession({mode:"fling",seed:42,config:{centerDrop:true,initialCount:3,spawnEvery:1000,quotaCount:0,attackMin:1000,attackMax:1000}});
