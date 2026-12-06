@@ -45,3 +45,7 @@ Choose **Gravity Merge · experiment**, then Start. The mode uses direct starter
 ### P8 oblique center-drop experiment
 
 Choose **Oblique Fling · center drop** and Start. The logical plane is unchanged but projected at 65% vertical depth; no idle drift. Ore appears at the center or nearest free radial landing spot, falls visually from above, bounces three times with diminishing height and subtle contact squash, then rests. Shadows are fixed overhead ellipses with opacity increasing as height decreases. Height is cosmetic, not an airborne collision exemption. Existing fling and routing remain; aim is unprojected. Reduced-motion mode skips vertical animation. Rotation, actual tumbling, currents, shockwaves and chain reactions are deferred. Try a drop, watch it settle, aim at a nearby ore, and route the product. Original modes remain selectable.
+
+### P10 pixel art and side chutes
+
+All modes use the approved cropped pixel sprites. In **Oblique Fling · center drop**, pull back and release to shoot carbon/fuel into the left reactor opening; shoot iron into the right repair opening when damaged. The right opening is closed when no repair is needed. Wrong items and incomplete compounds bounce back intact. The bottom quota chute, cargo, reserve and optional processor remain. The older flat modes retain their original reactor/repair drop zones. This experiment does not yet change the recipes or add new guidance beyond the existing hints.
