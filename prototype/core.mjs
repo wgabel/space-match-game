@@ -76,12 +76,81 @@ function rockContact(a,b){
  }
  return result;
 }
+// Configuration-space obstacles for a translating convex polygon: the
+// Minkowski sum of each fixed piece and the reflected incoming piece.
+// A body with two constituent pieces contributes two independent obstacles.
+function placementHull(points){
+ const pts=points.sort((a,b)=>a.x-b.x||a.y-b.y);
+ const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+ const half=seq=>{const out=[];for(const p of seq){while(out.length>=2&&cross(out.at(-2),out.at(-1),p)<=0)out.pop();out.push(p);}return out.slice(0,-1);};
+ return [...half(pts),...half(pts.slice().reverse())];
+}
+// Exhaustive continuous-space fallback after the inexpensive central search.
+// Slice the union of forbidden polygons at every arrangement event (vertex,
+// edge crossing, or field boundary crossing) and between successive events.
+// In an open slab, interval endpoint order cannot change; a free gap exists
+// throughout the slab or nowhere. Verify each candidate with the same SAT
+// predicate used by live physics. No arbitrary grid resolution or count cap.
+function freeLanding(template,others,width,height,fits){
+ const r=template.r,x0=r,x1=width-r,y0=r,y1=height-r;
+ if(x0>x1||y0>y1)return null;
+ const shape=worldPieces({...template,x:0,y:0}),obstacles=[];
+ for(const item of others)for(const fixed of worldPieces(item))for(const moving of shape){
+  const poly=placementHull(fixed.flatMap(a=>moving.map(b=>({x:a.x-b.x,y:a.y-b.y}))));
+  if(poly.length)obstacles.push(poly);
+ }
+ const events=[y0,y1],edges=[];
+ const add=y=>{if(Number.isFinite(y)&&y>y0&&y<y1)events.push(y);};
+ for(const poly of obstacles)for(let i=0;i<poly.length;i++){
+  const a=poly[i],b=poly[(i+1)%poly.length];add(a.y);
+  if(a.y===b.y)continue;
+  const lo=Math.min(a.y,b.y),hi=Math.max(a.y,b.y),m=(b.x-a.x)/(b.y-a.y),c=a.x-m*a.y;
+  if(hi<y0||lo>y1)continue;
+  const edge={lo,hi,m,c};edges.push(edge);
+  if(m!==0)for(const x of [x0,x1]){const y=(x-c)/m;if(y>lo&&y<hi)add(y);}
+ }
+ // Search center-out by y. Only intersections within the usable strip can
+ // alter the order of forbidden interval endpoints.
+ for(let i=0;i<edges.length;i++)for(let j=i+1;j<edges.length;j++){
+  const a=edges[i],b=edges[j],lo=Math.max(y0,a.lo,b.lo),hi=Math.min(y1,a.hi,b.hi);
+  if(lo>=hi||a.m===b.m)continue;
+  const y=(b.c-a.c)/(a.m-b.m),x=a.m*y+a.c;
+  if(y>lo&&y<hi&&x>=x0&&x<=x1)add(y);
+ }
+ events.sort((a,b)=>a-b);
+ const unique=events.filter((v,i)=>!i||v!==events[i-1]),rows=[];
+ for(let i=0;i<unique.length;i++){rows.push(unique[i]);if(i+1<unique.length)rows.push((unique[i]+unique[i+1])/2);}
+ rows.sort((a,b)=>Math.abs(a-height/2)-Math.abs(b-height/2)||a-b);
+ for(const y of rows){
+  const intervals=[];
+  for(const poly of obstacles){
+   let lo=Infinity,hi=-Infinity;
+   for(let i=0;i<poly.length;i++){
+    const a=poly[i],b=poly[(i+1)%poly.length];
+    if(y<Math.min(a.y,b.y)||y>Math.max(a.y,b.y))continue;
+    if(a.y===b.y){lo=Math.min(lo,a.x,b.x);hi=Math.max(hi,a.x,b.x);}
+    else{const x=a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y);lo=Math.min(lo,x);hi=Math.max(hi,x);}
+   }
+   if(lo<=hi&&hi>=x0&&lo<=x1)intervals.push([Math.max(lo,x0),Math.min(hi,x1)]);
+  }
+  intervals.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const candidates=[],gap=(l,h)=>{if(h>=l)candidates.push((l+h)/2);};
+  let cursor=x0;
+  for(const [lo,hi] of intervals){if(lo>cursor)gap(cursor,lo);cursor=Math.max(cursor,hi);}
+  if(cursor<=x1)gap(cursor,x1);
+  // Field boundaries are valid centers if not in a forbidden polygon.
+  candidates.push(x0,x1);
+  candidates.sort((a,b)=>Math.abs(a-width/2)-Math.abs(b-width/2)||a-b);
+  for(const x of candidates){const p={...template,x,y};if(fits(p,others))return p;}
+ }
+ return null;
+}
 class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));return items.slice(1).every((b,i)=>all.every(p=>ids.has(p.id)||!rockBlocks(p,items[i],b)));}}
 
 // Gravity-only tuning: keep older interaction experiments unchanged.
 const GRAVITY_CFG=Object.freeze({radius:7,initialCount:54,maxFieldItems:60,gravityRadius:60,gravitySlots:2,gravityCapacity:9,gravityDuration:.8,gravityRecharge:1.5});
 class Session {
- constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling","gravity"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...(mode==="gravity"?{...GRAVITY_CFG,recipeMode:"direct",spawnEvery:[.65,.4,.25][Number(level)-1]}:{}),dropBudget:config.finiteIntake?LEVELS[level].finiteDropBudget:null,...config};if(this.cfg.dropBudget!==null&&(!Number.isSafeInteger(this.cfg.dropBudget)||this.cfg.dropBudget<0))throw Error("Invalid drop budget");if(mode==="gravity"){this.cfg.recipeMode="direct";for(const k of ["gravitySlots","gravityCapacity"])if(!Number.isInteger(this.cfg[k])||this.cfg[k]<1||this.cfg[k]>60)throw Error("Invalid "+k);for(const k of ["gravityRadius","gravityDuration","gravityRecharge"])if(!Number.isFinite(this.cfg[k])||this.cfg[k]<=0)throw Error("Invalid "+k);}if(!["legacy","mixed","direct","salvage"].includes(this.cfg.recipeMode))throw Error("Invalid recipe mode");if(this.cfg.recipeMode==="salvage"&&mode!=="fling")throw Error("Salvage requires fling mode");if(this.cfg.centerDrop){if(mode!=="fling")throw Error("Center drop requires fling");this.cfg.drift=0;}if(this.cfg.roughIntake&&!this.cfg.centerDrop)throw Error("Rough intake requires center drop");this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.seed=seed;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.linePolicy=new LinePolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.intakePlacementBlocked=false;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};this.gravityPoints=[];this.gravityReady=Array(mode==="gravity"?this.cfg.gravitySlots:0).fill(0);this.nextGravityId=1;this.gravityStats={placed:0,batches:0,captured:0,recipes:0,bestBatch:0,blocked:0};this.metrics={drops:0,blockedDrops:0,blockedMerges:0,processorFuel:0,energyRestored:0,energyWasted:0,reactorInputs:{},recipeOutputs:{},peakBodies:this.cfg.initialCount,peakCargo:0,attacks:0};for(let i=0;i<this.cfg.initialCount;i++){if(mode==="gravity"){const cols=9,rows=Math.ceil(this.cfg.initialCount/cols);this.spawn(20+(i%cols)*(this.cfg.width-40)/(cols-1),65+Math.floor(i/cols)*Math.min(42,(this.cfg.height-90)/Math.max(1,rows-1)));}else if(this.cfg.centerDrop)this.dropOre(["Fe","Cu","C"][i%3]);else this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}if(this.cfg.recipeMode==="salvage"&&this.cfg.initialCount>0){this.spawn(180,275,"Engine");this.spawn(70,270,"Fe",2);this.spawn(290,270,"Cu",2);this.metrics.peakBodies=this.items.length;}}
+ constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling","gravity"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...(mode==="gravity"?{...GRAVITY_CFG,recipeMode:"direct",spawnEvery:[.65,.4,.25][Number(level)-1]}:{}),dropBudget:config.finiteIntake?LEVELS[level].finiteDropBudget:null,...config};if(this.cfg.dropBudget!==null&&(!Number.isSafeInteger(this.cfg.dropBudget)||this.cfg.dropBudget<0))throw Error("Invalid drop budget");if(mode==="gravity"){this.cfg.recipeMode="direct";for(const k of ["gravitySlots","gravityCapacity"])if(!Number.isInteger(this.cfg[k])||this.cfg[k]<1||this.cfg[k]>60)throw Error("Invalid "+k);for(const k of ["gravityRadius","gravityDuration","gravityRecharge"])if(!Number.isFinite(this.cfg[k])||this.cfg[k]<=0)throw Error("Invalid "+k);}if(!["legacy","mixed","direct","salvage"].includes(this.cfg.recipeMode))throw Error("Invalid recipe mode");if(this.cfg.recipeMode==="salvage"&&mode!=="fling")throw Error("Salvage requires fling mode");if(this.cfg.centerDrop){if(mode!=="fling")throw Error("Center drop requires fling");this.cfg.drift=0;}if(this.cfg.roughIntake&&!this.cfg.centerDrop)throw Error("Rough intake requires center drop");if(this.cfg.physicalCapacity&&!this.cfg.centerDrop)throw Error("Physical capacity requires center drop");this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.seed=seed;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.linePolicy=new LinePolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.intakePlacementBlocked=false;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};this.gravityPoints=[];this.gravityReady=Array(mode==="gravity"?this.cfg.gravitySlots:0).fill(0);this.nextGravityId=1;this.gravityStats={placed:0,batches:0,captured:0,recipes:0,bestBatch:0,blocked:0};this.metrics={drops:0,blockedDrops:0,blockedMerges:0,processorFuel:0,energyRestored:0,energyWasted:0,reactorInputs:{},recipeOutputs:{},peakBodies:this.cfg.initialCount,peakCargo:0,attacks:0};for(let i=0;i<this.cfg.initialCount;i++){if(mode==="gravity"){const cols=9,rows=Math.ceil(this.cfg.initialCount/cols);this.spawn(20+(i%cols)*(this.cfg.width-40)/(cols-1),65+Math.floor(i/cols)*Math.min(42,(this.cfg.height-90)/Math.max(1,rows-1)));}else if(this.cfg.centerDrop)this.dropOre(["Fe","Cu","C"][i%3]);else this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}if(this.cfg.recipeMode==="salvage"&&this.cfg.initialCount>0){this.spawn(180,275,"Engine");this.spawn(70,270,"Fe",2);this.spawn(290,270,"Cu",2);this.metrics.peakBodies=this.items.length;}}
  subscribe(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  emit(type,data={}){for(const fn of this.listeners)fn({type,...data});}
  attackDelay(){return this.cfg.attackMin+this.hazardRng.next()*(this.cfg.attackMax-this.cfg.attackMin);}
@@ -106,27 +175,34 @@ class Session {
   this.items.push(item);return item;
  }
  // Drop from above the 2D plane onto an unoccupied position inside the visible intake.
+ intakeCountFull(){return !this.cfg.physicalCapacity&&this.items.length>=this.cfg.maxFieldItems;}
  dropOre(family){
-  if(this.items.length>=this.cfg.maxFieldItems)return false;
+  if(this.intakeCountFull())return false;
   if(this.cfg.centerDrop){
    // Find a free landing spot outward from the central intake. Never
    // force overlap, delete ore, or introduce continuous field motion.
    family=family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)];
-   const r=this.cfg.radius,cx=this.cfg.width/2,cy=this.cfg.height/2;
+   const cx=this.cfg.width/2,cy=this.cfg.height/2;
    const dropFamily=this.cfg.roughIntake?"Rock":family;
    const template=this.bodyForm([{definitionId:this.catalog.form(dropFamily,1).id}]);
-   for(let ring=0;ring<=5;ring++){
+   let landing=null;
+   search:for(let ring=0;ring<=5;ring++){
     const n=ring===0?1:Math.max(8,ring*8);
     for(let i=0;i<n;i++){
      const a=i*2*Math.PI/n+ring*.61,dist=ring*(2*template.r+5),x=cx+Math.cos(a)*dist,y=cy+Math.sin(a)*dist;
      if(!this.fits({...template,x,y},this.items)||this.items.some(p=>Math.hypot(p.x-x,p.y-y)<p.r+template.r+3))continue;
-     // Choose the named deposit only after placement succeeds; same RNG
-     // draws and output quantities as P17, now bound to its definition.
-     const item=this.cfg.roughIntake?this.#spawnDefinition(x,y,this.catalog.oreFor(family,family!=="C"&&this.rng.next()<.3)):this.spawn(x,y,dropFamily);
-     item.droppedAt=this.time;this.emit("dropped",{item:{...item}});return true;
+     landing={x,y};break search;
     }
    }
-   return false;
+   if(!landing&&this.cfg.physicalCapacity){
+    // Center is preferred, not a restriction. The fallback removes the
+    // extra circular clearance: actual polygon contact defines capacity.
+    landing=freeLanding(template,this.items,this.cfg.width,this.cfg.height,(p,others)=>this.fits(p,others));
+   }
+   if(!landing)return false;
+   const {x,y}=landing;
+   const item=this.cfg.roughIntake?this.#spawnDefinition(x,y,this.catalog.oreFor(family,family!=="C"&&this.rng.next()<.3)):this.spawn(x,y,dropFamily);
+   item.droppedAt=this.time;this.emit("dropped",{item:{...item}});return true;
   }
   const r=this.cfg.radius,y=this.cfg.intakeHeight/2;
   const lanes=Math.floor(this.cfg.width/(2*r+8));
@@ -170,13 +246,13 @@ class Session {
  // not placement attempts, extracted minerals, or direct test fixtures.
  intakeState(){
   const budget=this.cfg.dropBudget,dropsLeft=budget===null?null:Math.max(0,budget-this.metrics.drops);
-  const state=this.status!=="running"?"stopped":dropsLeft===0?"exhausted":this.items.length>=this.cfg.maxFieldItems?"full":this.intakePlacementBlocked?"blocked":"ready";
-  return {height:this.cfg.intakeHeight,animation:this.cfg.dropAnimation,interval:this.cfg.spawnEvery,capacity:this.cfg.maxFieldItems,remaining:state==="exhausted"||state==="stopped"?0:Math.max(0,this.nextSpawn-this.time),budget,dropsLeft,state};
+  const state=this.status!=="running"?"stopped":dropsLeft===0?"exhausted":this.intakeCountFull()?"full":this.intakePlacementBlocked?"blocked":"ready";
+  return {height:this.cfg.intakeHeight,animation:this.cfg.dropAnimation,interval:this.cfg.spawnEvery,capacity:this.cfg.physicalCapacity?null:this.cfg.maxFieldItems,remaining:state==="exhausted"||state==="stopped"?0:Math.max(0,this.nextSpawn-this.time),budget,dropsLeft,state};
  }
  advanceIntake(){
   if(this.status!=="running"||(this.cfg.dropBudget!==null&&this.metrics.drops>=this.cfg.dropBudget)||this.time<this.nextSpawn)return;
   if(this.dropOre()){this.metrics.drops++;this.intakePlacementBlocked=false;}
-  else{this.metrics.blockedDrops++;this.intakePlacementBlocked=this.items.length<this.cfg.maxFieldItems;}
+  else{this.metrics.blockedDrops++;this.intakePlacementBlocked=!this.intakeCountFull();}
   this.nextSpawn=this.time+this.cfg.spawnEvery;
  }
  snapshot(){return {cargoBin:this.cargoBin(),sideChutes:this.sideChutes(),centerDrop:!!this.cfg.centerDrop,gravity:this.mode==="gravity"?{radius:this.cfg.gravityRadius,capacity:this.cfg.gravityCapacity,slots:this.gravityReady.map((ready,i)=>this.gravityPoints.some(p=>p.slot===i)?"active":Math.max(0,(ready-this.tickIndex)*this.cfg.dt)),points:this.gravityPoints.map(p=>({id:p.id,x:p.x,y:p.y,count:p.ids.length,progress:Math.min(1,(this.tickIndex-p.start)/(p.end-p.start)),blocked:p.blocked}))}:null,mode:this.mode,recipeMode:this.cfg.recipeMode,level:this.level,levelName:LEVELS[this.level].name,intake:this.intakeState(),items:this.items.map(p=>({...p,stability:p.expiresAtTick===undefined?null:Math.max(0,(p.expiresAtTick-this.tickIndex)/(p.expiresAtTick-p.createdAtTick))})),cargo:this.cargo.map(p=>p&&({...p,cargoPose:p.cargoPose?{...p.cargoPose}:undefined})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,tickIndex:this.tickIndex,partialLifetime:this.mode==="fling"?this.cfg.partialLifetime:0,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,name:this.catalog.form(this.quota.family,this.quota.tier).name,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.definitionFor(p).value:0),0),stats:{...this.stats}};}
