@@ -6,7 +6,8 @@ const legacyForms=Object.freeze({
  Fe:Object.freeze([101,111,121,131]),
  Cu:Object.freeze([102,112,122,132]),
  C:Object.freeze([103,113,123,133]),
- Fuel:Object.freeze([202])
+ Fuel:Object.freeze([202]),
+ Steel:Object.freeze([201])
 });
 const legacyRefinements=Object.freeze({
  Fe:Object.freeze([1001,1101,1201]),
@@ -16,22 +17,31 @@ const legacyRefinements=Object.freeze({
 function createLegacyCatalog(cfg){
  if(!Array.isArray(cfg.prices)||cfg.prices.length<1||cfg.prices.length>4)throw Error("Invalid legacy tier count");
  const definitions=[],recipes=[];
- const familyIds={Fe:1,Cu:2,C:3,Fuel:5};
+ const familyIds={Fe:1,Cu:2,C:3,Fuel:5,Steel:4};
+ const mixed=cfg.recipeMode!=="legacy",processor=cfg.recipeMode!=="direct";
+ const single=f=>f==="Fuel"||f==="Steel";
+ const experimentalValues={Fe:[2,6],Cu:[2,9],C:[2,5],Fuel:[6],Steel:[7]};
+ const experimentalMass={Fe:[1.3,1.5],Cu:[1,1.2],C:[.7,1],Fuel:[1],Steel:[1.6]};
  for(const [family,forms] of Object.entries(legacyForms)){
-  const limit=family==="Fuel"?1:cfg.prices.length;
+  if(family==="Steel"&&!mixed)continue;
+  const limit=single(family)?1:mixed?2:cfg.prices.length;
   for(let i=0;i<limit;i++){
    const tier=i+1,routes=["cargo","reserve","quota"];
    const fuelEnergy=family==="Fuel"?45:family==="C"?cfg.fuel[i]:0;
    const repairBreach=family==="Fe"?tier:0,repairHull=repairBreach*10;
    if(fuelEnergy>0)routes.push("reactor");
    if(repairBreach)routes.push("repair");
-   if(tier===1&&(family==="C"||family==="Cu"))routes.push("processor");
-   definitions.push({id:forms[i],familyId:familyIds[family],family,tier,name:family+" "+tier,shape:family,
-    mass:(cfg.materialMass[family]??1)*(cfg.tierMassScale[i]??1),value:cfg.prices[i],
+   if(processor&&tier===1&&(family==="C"||family==="Cu"))routes.push("processor");
+   definitions.push({id:forms[i],familyId:familyIds[family],family,tier,name:family+" "+tier,shape:mixed&&tier===2?family+"2":family,
+    mass:mixed?experimentalMass[family][i]:(cfg.materialMass[family]??1)*(cfg.tierMassScale[i]??1),value:mixed?experimentalValues[family][i]:cfg.prices[i],
     fuelEnergy,repairBreach,repairHull,launchable:true,routes});
    if(i+1<limit)recipes.push({id:legacyRefinements[family][i],priority:10,
     inputs:[{definitionId:forms[i],count:3}],outputs:[{definitionId:forms[i+1],count:1}]});
   }
+ }
+ if(mixed){
+  recipes.push({id:1004,priority:20,inputs:[{definitionId:101,count:2},{definitionId:103,count:1}],outputs:[{definitionId:201,count:1}]},
+   {id:1005,priority:30,inputs:[{definitionId:103,count:2},{definitionId:102,count:1}],outputs:[{definitionId:202,count:1}]});
  }
  const bound=bindCatalog(definitions,recipes);
  const definitionId=(family,tier)=>{

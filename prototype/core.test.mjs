@@ -1,6 +1,38 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // P5c experimental catalog: same intake, direct three-input recipes, two forms.
+ {
+ const make=(mode="fling",recipeMode="direct")=>createSession({mode,config:{recipeMode,initialCount:0,quotaCount:0,partialLifetime:20}});
+ const combinations=[{in:["Fe","Fe","Fe"],out:"Fe",tier:2},{in:["Cu","Cu","Cu"],out:"Cu",tier:2},{in:["C","C","C"],out:"C",tier:2},{in:["Fe","Fe","C"],out:"Steel",tier:1},{in:["C","C","Cu"],out:"Fuel",tier:1}];
+ for(const recipe of combinations)for(const mode of ["line","fling"])for(const order of [[0,1,2],[0,2,1],[2,0,1]]){
+  const s=make(mode),families=order.map(i=>recipe.in[i]);
+  if(mode==="line"){
+   const bodies=families.map((f,i)=>s.spawn(40+i*65,100,f));assert(s.merge(bodies.map(b=>b.id)).ok,"line mixed recipe");
+  }else{
+   const a=s.spawn(100,100,families[0]),b=s.spawn(120,100,families[1]);s.fling(a.id,-40,0);s.contacts();
+   const pair=s.items[0];assert(pair.units===2&&pair.parts.length===2&&s.recipeOptions(pair.id).length>0,"mixed pair and hints");
+   pair.x=100;pair.y=100;s.spawn(120,100,families[2]);s.fling(pair.id,-40,0);s.contacts();
+  }
+  assert(s.items.length===1&&s.items[0].family===recipe.out&&s.items[0].tier===recipe.tier,"correct recipe output in both modes");
+ }
+ const s=make(),a=s.spawn(100,100,"Fe"),b=s.spawn(120,100,"C"),original=[a.members[0].id,b.members[0].id];s.fling(a.id,-40,0);s.contacts();
+ const pair=s.items[0];assert(pair.parts[0].family!==pair.parts[1].family&&rockPieces(pair)[0].length!==rockPieces(pair)[1].length,"each constituent retains distinct collider");
+ assert(s.recipeOptions(pair.id)[0].missing[0].family==="Fe","context hint uses recipe resolver");
+ pair.x=100;pair.y=100;const bad=s.spawn(120,100,"Cu");s.fling(pair.id,-40,0);s.contacts();
+ assert(s.items.length===3&&s.items.every(p=>p.family===p.parts[0].family&&p.units===1)&&s.items.filter(p=>original.includes(p.members[0].id)).some(p=>p.family==="C"),"mixed scatter restores original shapes and identities");
+ const expire=make(),ec=expire.spawn(100,100,"C");expire.spawn(120,100,"Cu");expire.fling(ec.id,-40,0);expire.contacts();expire.tickIndex=expire.items[0].expiresAtTick;expire.expirePartials();
+ assert(expire.items.length===2&&expire.items.some(p=>p.family==="Cu")&&expire.items.some(p=>p.family==="C"),"mixed expiry restores original families");
+ const rank=make();const r1=rank.spawn(80,100,"Fe"),r2=rank.spawn(100,100,"Fe"),r3=rank.spawn(180,100,"Fe"),r4=rank.spawn(200,100,"C");rank.fling(r1.id,-40,0);rank.contacts();rank.fling(r3.id,-40,0);rank.contacts();
+ rank.items[0].x=140;rank.items[1].x=160;rank.fling(rank.items[0].id,-40,0);rank.contacts();
+ assert(rank.items.length===2&&rank.items.some(p=>p.family==="Steel")&&rank.items.some(p=>p.family==="Fe"&&p.members[0].id===r3.members[0].id),"priority selects steel and retains surplus iron");
+ const economy=make("line");const carbon=economy.spawn(40,100,"C"),copper=economy.spawn(100,100,"Cu"),carbon2=economy.spawn(160,100,"C");
+ assert(!economy.route(carbon.id,"processor").ok&&economy.merge([carbon.id,copper.id,carbon2.id]).ok,"direct mode does not accept processor inputs");
+ const fuel=economy.items[0];economy.energy=10;assert(economy.route(fuel.id,"reactor").ok&&economy.energy===55,"direct fuel energy preserved");
+ const iron=economy.spawn(80,100,"Fe",2);economy.breach=2;economy.hull=70;assert(economy.route(iron.id,"repair").ok&&economy.hull===90&&economy.breach===0,"refined repair preserved");
+ const steel=economy.spawn(100,100,"Steel");assert(economy.route(steel.id,"cargo",0).ok&&economy.snapshot().value===7,"steel cargo value");
+ const old=make("line","mixed"),oc=old.spawn(40,100,"C"),ou=old.spawn(100,100,"Cu");assert(old.route(oc.id,"processor").ok&&old.route(ou.id,"processor").ok&&old.items[0].family==="Fuel","comparison keeps legacy processor");
+ }
  // Catalog migration parity: legacy forms, route rewards, mass and sale values.
  {
  const session=createSession({mode:"fling",config:{initialCount:0,quotaCount:0}});
