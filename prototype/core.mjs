@@ -75,7 +75,7 @@ function rockContact(a,b){
 class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));return items.slice(1).every((b,i)=>all.every(p=>ids.has(p.id)||!rockBlocks(p,items[i],b)));}}
 
 class Session {
- constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};if(!["legacy","mixed","direct"].includes(this.cfg.recipeMode))throw Error("Invalid recipe mode");this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.linePolicy=new LinePolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
+ constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...config};if(!["legacy","mixed","direct"].includes(this.cfg.recipeMode))throw Error("Invalid recipe mode");this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.seed=seed;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.linePolicy=new LinePolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};this.metrics={drops:0,blockedDrops:0,blockedMerges:0,processorFuel:0,energyRestored:0,energyWasted:0,reactorInputs:{},recipeOutputs:{},peakBodies:this.cfg.initialCount,peakCargo:0,attacks:0};for(let i=0;i<this.cfg.initialCount;i++)this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}
  subscribe(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  emit(type,data={}){for(const fn of this.listeners)fn({type,...data});}
  attackDelay(){return this.cfg.attackMin+this.hazardRng.next()*(this.cfg.attackMax-this.cfg.attackMin);}
@@ -111,6 +111,21 @@ class Session {
  get(id){return this.items.find(p=>p.id===id);}
  definitionFor(p){return this.catalog.definition(p.members[0].definitionId);}
  snapshot(){return {mode:this.mode,recipeMode:this.cfg.recipeMode,level:this.level,levelName:LEVELS[this.level].name,intake:{height:this.cfg.intakeHeight,animation:this.cfg.dropAnimation,interval:this.cfg.spawnEvery,capacity:this.cfg.maxFieldItems,remaining:Math.max(0,this.nextSpawn-this.time)},items:this.items.map(p=>({...p,stability:p.expiresAtTick===undefined?null:Math.max(0,(p.expiresAtTick-this.tickIndex)/(p.expiresAtTick-p.createdAtTick))})),cargo:this.cargo.map(p=>p&&({...p})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,tickIndex:this.tickIndex,partialLifetime:this.mode==="fling"?this.cfg.partialLifetime:0,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.definitionFor(p).value:0),0),stats:{...this.stats}};}
+ // On-demand detached diagnostic; never modifies the run or consumes RNG.
+ playtestReport(){
+  const s=this.snapshot(),round=x=>Math.round(x*100)/100,m=this.metrics;
+  const inputs=Object.entries(m.reactorInputs).map(([id,count])=>{const d=this.catalog.definition(Number(id));return {item:d.name,count};});
+  const outputs=Object.entries(m.recipeOutputs).map(([id,count])=>({recipeId:Number(id),count}));
+  return {version:1,seed:this.seed,mode:this.mode,recipeMode:this.cfg.recipeMode,level:s.level,partialLifetime:s.partialLifetime,
+   seconds:round(s.time),status:s.status,reason:s.reason||null,energy:round(s.energy),hull:round(s.hull),breach:s.breach,
+   quota:{required:s.quota.required,delivered:s.quota.delivered,wrong:s.quota.wrong},
+   intake:{drops:m.drops,blockedDrops:m.blockedDrops,peakBodies:m.peakBodies},
+   crafting:{recipes:outputs,processorFuel:m.processorFuel,blockedMerges:m.blockedMerges},
+   fuel:{inputs,restored:round(m.energyRestored),wasted:round(m.energyWasted)},
+   cargo:{occupied:s.cargo.filter(Boolean).length,peak:m.peakCargo,value:s.value},
+   attacks:m.attacks,actions:{...s.stats},
+   settlement:s.status==="ended"?{gross:s.grossSale,fines:s.penalty,net:s.payout}:null};
+ }
  result(ok,reason=""){if(!ok)this.emit("rejected",{reason});return {ok,reason};}
  // Line preview and commit use the same ranked resolver as physical contacts.
  linePlan(ids){
@@ -163,7 +178,7 @@ class Session {
   const def=this.catalog.definition(definitionId);
   const out=this.spawn(position.x,position.y,def.family,def.tier);
   Object.assign(out,{vx:velocity.vx,vy:velocity.vy,shotActive:!!velocity.shotActive});
-  this.stats.merges++;this.emit("merged",{ids,recipeId,item:{...out}});return out;
+  this.stats.merges++;this.metrics.recipeOutputs[recipeId]=(this.metrics.recipeOutputs[recipeId]??0)+1;this.emit("merged",{ids,recipeId,item:{...out}});return out;
  }
  merge(ids){
   if(ids.length!==3)return this.result(false,"Unavailable");
@@ -171,7 +186,7 @@ class Session {
   if(plan?.kind!=="complete")return this.result(false,"Blocked or incompatible merge");
   const a=ids.map(id=>this.get(id)),others=this.items.filter(p=>!ids.includes(p.id));
   const placement=this.completePlacement(plan,a[2],others,a.flatMap(p=>p.members));
-  if(!placement)return this.result(false,"No space for recipe output");
+  if(!placement){this.metrics.blockedMerges++;return this.result(false,"No space for recipe output");}
   this.items=others;this.refine(ids,placement.product,plan.outputs[0],undefined,plan.recipeId);
   return this.result(true);
  }
@@ -236,12 +251,12 @@ class Session {
  locate(id){const p=this.get(id);if(p)return {p,source:this.items,index:this.items.indexOf(p),field:true};for(const source of [this.cargo,this.reserve]){const index=source.findIndex(p=>p?.id===id);if(index>=0)return {p:source[index],source,index,field:false};}return null;}
  remove(loc){if(loc.field)loc.source.splice(loc.index,1);else loc.source[loc.index]=null;}
  route(id,target,index){const loc=this.locate(id);if(this.status!=="running"||!loc)return this.result(false,"Item unavailable");const p=loc.p;if(p.units>1)return this.result(false,"Complete the 2/3 merge first");const def=this.definitionFor(p);const dest=target==="cargo"?this.cargo:target==="reserve"?this.reserve:null;let slot=index;if(dest){if(slot===undefined)slot=dest.findIndex(x=>!x);if(!Number.isInteger(slot)||slot<0||slot>=dest.length)return this.result(false,"Storage full");if(loc.source===dest&&loc.index===slot)return this.result(false,"Already stored");if(dest[slot]){if(target!=="cargo")return this.result(false,"Slot occupied");const old=dest[slot];this.remove(loc);this.returnToField(old);dest[slot]=p;}else{this.remove(loc);dest[slot]=p;}}
- else if(target==="reactor"&&def.routes.includes("reactor")){this.remove(loc);this.energy=Math.min(this.cfg.energyMax,this.energy+def.fuelEnergy);}
+ else if(target==="reactor"&&def.routes.includes("reactor")){this.remove(loc);const restored=Math.min(this.cfg.energyMax-this.energy,def.fuelEnergy);this.energy+=restored;this.metrics.energyRestored+=restored;this.metrics.energyWasted+=def.fuelEnergy-restored;this.metrics.reactorInputs[def.id]=(this.metrics.reactorInputs[def.id]??0)+1;}
  else if(target==="repair"&&def.routes.includes("repair")&&this.breach>0){this.remove(loc);this.breach=Math.max(0,this.breach-def.repairBreach);this.hull=Math.min(100,this.hull+def.repairHull);this.stats.repairs++;}
- else if(target==="processor"&&def.routes.includes("processor")){if(!this.processor){this.remove(loc);this.processor={family:p.family,members:p.members};}else if(this.processor.family!==p.family){this.remove(loc);this.processor=null;this.spawn(this.cfg.width/2,this.cfg.height-35,"Fuel");}else return this.result(false,"Needs the other ingredient");}
+ else if(target==="processor"&&def.routes.includes("processor")){if(!this.processor){this.remove(loc);this.processor={family:p.family,members:p.members};}else if(this.processor.family!==p.family){this.remove(loc);this.processor=null;this.spawn(this.cfg.width/2,this.cfg.height-35,"Fuel");this.metrics.processorFuel++;}else return this.result(false,"Needs the other ingredient");}
  else if(target==="field"&&!loc.field){this.remove(loc);this.returnToField(p);}
  else return this.result(false,"Incompatible destination");
- this.emit("routed",{item:{...p},target,index:slot});return this.result(true);}
+ this.metrics.peakCargo=Math.max(this.metrics.peakCargo,this.cargo.filter(Boolean).length);this.emit("routed",{item:{...p},target,index:slot});return this.result(true);}
  returnToField(p){Object.assign(p,{x:this.cfg.width/2,y:this.cfg.height-30,vx:0,vy:0,shotActive:false});this.items.push(p);}
  end(reason){
   if(this.status!=="running")return;
@@ -391,7 +406,7 @@ class Session {
      if(!this.join(p,q,plan)){
       // A compatible but congested contact does not demerge or consume inputs.
       this.bounce(p,q,hit);p.shotActive=q.shotActive=false;
-      this.emit("mergeBlocked",{x:(p.x+q.x)/2,y:(p.y+q.y)/2});
+      this.metrics.blockedMerges++;this.emit("mergeBlocked",{x:(p.x+q.x)/2,y:(p.y+q.y)/2});
      }
      return;
     }
@@ -413,8 +428,8 @@ class Session {
   for(const p of this.items){p.x=Math.max(p.r,Math.min(this.cfg.width-p.r,p.x));p.y=Math.max(p.r,p.y);}
   this.resolveFloor();
  }
- tick(){if(this.status!=="running")return;const dt=this.cfg.dt;this.tickIndex++;this.time+=dt;this.energy=Math.max(0,this.energy-this.cfg.energyDrain*dt);if(this.time>=this.nextAttack){this.breach+=2;this.hull=Math.max(0,this.hull-8);this.nextAttack=this.time+this.attackDelay();this.emit("attack",{breach:this.breach});}this.hull=Math.max(0,this.hull-this.breach*this.cfg.hullDrain*dt);if(this.energy<=0||this.hull<=0){this.end(this.energy<=0?"Reactor depleted":"Hull lost");return;}this.expirePartials();if(this.time>=this.nextSpawn){this.dropOre();this.nextSpawn=this.time+this.cfg.spawnEvery;}
- for(let sub=0;sub<this.cfg.motionSubsteps&&this.status==="running";sub++)this.move(dt/this.cfg.motionSubsteps);
+ tick(){if(this.status!=="running")return;const dt=this.cfg.dt;this.tickIndex++;this.time+=dt;this.energy=Math.max(0,this.energy-this.cfg.energyDrain*dt);if(this.time>=this.nextAttack){this.metrics.attacks++;this.breach+=2;this.hull=Math.max(0,this.hull-8);this.nextAttack=this.time+this.attackDelay();this.emit("attack",{breach:this.breach});}this.hull=Math.max(0,this.hull-this.breach*this.cfg.hullDrain*dt);if(this.energy<=0||this.hull<=0){this.end(this.energy<=0?"Reactor depleted":"Hull lost");return;}this.expirePartials();if(this.time>=this.nextSpawn){if(this.dropOre())this.metrics.drops++;else this.metrics.blockedDrops++;this.nextSpawn=this.time+this.cfg.spawnEvery;}
+ for(let sub=0;sub<this.cfg.motionSubsteps&&this.status==="running";sub++){this.metrics.peakBodies=Math.max(this.metrics.peakBodies,this.items.length);this.move(dt/this.cfg.motionSubsteps);this.metrics.peakBodies=Math.max(this.metrics.peakBodies,this.items.length);}
  }
 }
 
