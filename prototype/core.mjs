@@ -132,7 +132,8 @@ class Session {
  }
  get(id){return this.items.find(p=>p.id===id);}
  definitionFor(p){return this.catalog.definition(p.members[0].definitionId);}
- snapshot(){return {centerDrop:!!this.cfg.centerDrop,gravity:this.mode==="gravity"?{radius:this.cfg.gravityRadius,capacity:this.cfg.gravityCapacity,slots:this.gravityReady.map((ready,i)=>this.gravityPoints.some(p=>p.slot===i)?"active":Math.max(0,(ready-this.tickIndex)*this.cfg.dt)),points:this.gravityPoints.map(p=>({id:p.id,x:p.x,y:p.y,count:p.ids.length,progress:Math.min(1,(this.tickIndex-p.start)/(p.end-p.start)),blocked:p.blocked}))}:null,mode:this.mode,recipeMode:this.cfg.recipeMode,level:this.level,levelName:LEVELS[this.level].name,intake:{height:this.cfg.intakeHeight,animation:this.cfg.dropAnimation,interval:this.cfg.spawnEvery,capacity:this.cfg.maxFieldItems,remaining:Math.max(0,this.nextSpawn-this.time)},items:this.items.map(p=>({...p,stability:p.expiresAtTick===undefined?null:Math.max(0,(p.expiresAtTick-this.tickIndex)/(p.expiresAtTick-p.createdAtTick))})),cargo:this.cargo.map(p=>p&&({...p})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,tickIndex:this.tickIndex,partialLifetime:this.mode==="fling"?this.cfg.partialLifetime:0,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.definitionFor(p).value:0),0),stats:{...this.stats}};}
+ sideChutes(){const half=Math.min(48,this.cfg.height*.2),mid=this.cfg.height/2;return this.cfg.centerDrop?[{target:"reactor",side:"left",start:mid-half,end:mid+half,open:true},{target:"repair",side:"right",start:mid-half,end:mid+half,open:this.breach>0}]:[];}
+ snapshot(){return {sideChutes:this.sideChutes(),centerDrop:!!this.cfg.centerDrop,gravity:this.mode==="gravity"?{radius:this.cfg.gravityRadius,capacity:this.cfg.gravityCapacity,slots:this.gravityReady.map((ready,i)=>this.gravityPoints.some(p=>p.slot===i)?"active":Math.max(0,(ready-this.tickIndex)*this.cfg.dt)),points:this.gravityPoints.map(p=>({id:p.id,x:p.x,y:p.y,count:p.ids.length,progress:Math.min(1,(this.tickIndex-p.start)/(p.end-p.start)),blocked:p.blocked}))}:null,mode:this.mode,recipeMode:this.cfg.recipeMode,level:this.level,levelName:LEVELS[this.level].name,intake:{height:this.cfg.intakeHeight,animation:this.cfg.dropAnimation,interval:this.cfg.spawnEvery,capacity:this.cfg.maxFieldItems,remaining:Math.max(0,this.nextSpawn-this.time)},items:this.items.map(p=>({...p,stability:p.expiresAtTick===undefined?null:Math.max(0,(p.expiresAtTick-this.tickIndex)/(p.expiresAtTick-p.createdAtTick))})),cargo:this.cargo.map(p=>p&&({...p})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,tickIndex:this.tickIndex,partialLifetime:this.mode==="fling"?this.cfg.partialLifetime:0,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.definitionFor(p).value:0),0),stats:{...this.stats}};}
  // On-demand detached diagnostic; never modifies the run or consumes RNG.
  playtestReport(){
   const s=this.snapshot(),round=x=>Math.round(x*100)/100,m=this.metrics;
@@ -296,12 +297,42 @@ class Session {
  locate(id){const p=this.get(id);if(p)return {p,source:this.items,index:this.items.indexOf(p),field:true};for(const source of [this.cargo,this.reserve]){const index=source.findIndex(p=>p?.id===id);if(index>=0)return {p:source[index],source,index,field:false};}return null;}
  remove(loc){if(loc.field)loc.source.splice(loc.index,1);else loc.source[loc.index]=null;}
  route(id,target,index){const loc=this.locate(id);if(this.status!=="running"||!loc)return this.result(false,"Item unavailable");const p=loc.p;if(p.gravityPoint!==undefined)return this.result(false,"Item is being gathered");if(p.units>1)return this.result(false,"Complete the 2/3 merge first");const def=this.definitionFor(p);const dest=target==="cargo"?this.cargo:target==="reserve"?this.reserve:null;let slot=index;if(dest){if(!def.routes.includes(target))return this.result(false,"Incompatible destination");if(slot===undefined)slot=dest.findIndex(x=>!x);if(!Number.isInteger(slot)||slot<0||slot>=dest.length)return this.result(false,"Storage full");if(loc.source===dest&&loc.index===slot)return this.result(false,"Already stored");if(dest[slot]){if(target!=="cargo")return this.result(false,"Slot occupied");const old=dest[slot];this.remove(loc);this.returnToField(old);dest[slot]=p;}else{this.remove(loc);dest[slot]=p;}}
- else if(target==="reactor"&&def.routes.includes("reactor")){this.remove(loc);const restored=Math.min(this.cfg.energyMax-this.energy,def.fuelEnergy);this.energy+=restored;this.metrics.energyRestored+=restored;this.metrics.energyWasted+=def.fuelEnergy-restored;this.metrics.reactorInputs[def.id]=(this.metrics.reactorInputs[def.id]??0)+1;}
- else if(target==="repair"&&def.routes.includes("repair")&&this.breach>0){this.remove(loc);this.breach=Math.max(0,this.breach-def.repairBreach);this.hull=Math.min(100,this.hull+def.repairHull);this.stats.repairs++;}
+ else if(target==="reactor"||target==="repair"){
+  if(this.cfg.centerDrop)return this.result(false,"Fling into the side chute");
+  return this.#consumeMachine(loc,target);
+ }
  else if(target==="processor"&&def.routes.includes("processor")){if(!this.processor){this.remove(loc);this.processor={family:p.family,members:p.members};}else if(this.processor.family!==p.family){this.remove(loc);this.processor=null;this.spawn(this.cfg.width/2,this.cfg.height-35,"Fuel");this.metrics.processorFuel++;}else return this.result(false,"Needs the other ingredient");}
  else if(target==="field"&&!loc.field){this.remove(loc);this.returnToField(p);}
  else return this.result(false,"Incompatible destination");
  this.metrics.peakCargo=Math.max(this.metrics.peakCargo,this.cargo.filter(Boolean).length);this.emit("routed",{item:{...p},target,index:slot});return this.result(true);}
+ // Shared admission/effect path for legacy drop zones and physical side chutes.
+ #consumeMachine(loc,target){
+  const p=loc.p,def=this.definitionFor(p);
+  if(p.units!==1||!def.routes.includes(target)||(target==="repair"&&this.breach<=0))return this.result(false,"Incompatible destination");
+  this.remove(loc);
+  if(target==="reactor"){
+   const restored=Math.min(this.cfg.energyMax-this.energy,def.fuelEnergy);this.energy+=restored;this.metrics.energyRestored+=restored;this.metrics.energyWasted+=def.fuelEnergy-restored;this.metrics.reactorInputs[def.id]=(this.metrics.reactorInputs[def.id]??0)+1;
+  }else{
+   this.breach=Math.max(0,this.breach-def.repairBreach);this.hull=Math.min(100,this.hull+def.repairHull);this.stats.repairs++;
+  }
+  this.emit("routed",{item:{...p},target});return this.result(true);
+ }
+ // Test the side aperture before clamping. Only outward motion may enter;
+ // incomplete, wrong, or oversized bodies remain and bounce inward.
+ resolveSide(p){
+  const left=p.x<=p.r&&p.vx<0,right=p.x>=this.cfg.width-p.r&&p.vx>0;
+  if(!left&&!right)return false;
+  const chute=this.sideChutes().find(c=>c.side===(left?"left":"right")&&p.y-p.r>=c.start&&p.y+p.r<=c.end);
+  if(!chute)return false;
+  const def=this.definitionFor(p);
+  if(chute.open&&p.units===1&&def.routes.includes(chute.target)){
+   this.#consumeMachine(this.locate(p.id),chute.target);
+   return true;
+  }
+  p.x=left?p.r:this.cfg.width-p.r;p.vx=(left?1:-1)*Math.max(35,Math.min(100,Math.abs(p.vx)*this.cfg.restitution));p.shotActive=false;
+  this.emit("chuteRejected",{target:chute.target,item:{...p},x:p.x,y:p.y});
+  return true;
+ }
  returnToField(p){Object.assign(p,{x:this.cfg.width/2,y:this.cfg.height-30,vx:0,vy:0,shotActive:false});this.items.push(p);}
  end(reason){
   if(this.status!=="running")return;
@@ -530,10 +561,11 @@ class Session {
  }
  move(dt){
   const decay=Math.exp(-(this.mode==="fling"?this.cfg.flingDamping:this.cfg.lineDamping)*dt);
-  for(const p of this.items){
+  for(const p of [...this.items]){
    if(p.gravityPoint!==undefined)continue;
    p.x+=p.vx*dt;p.y+=(p.vy+this.cfg.drift)*dt;p.vx*=decay;p.vy*=decay;
    if(p.shotActive&&Math.hypot(p.vx,p.vy)<this.cfg.shotMinSpeed)p.shotActive=false;
+   if(this.cfg.centerDrop&&this.resolveSide(p))continue;
    if(p.x<p.r||p.x>this.cfg.width-p.r){p.x=Math.max(p.r,Math.min(this.cfg.width-p.r,p.x));p.vx*=-.5;p.shotActive=false;}
    if(p.y<p.r){p.y=p.r;if(p.vy<0){p.vy=Math.abs(p.vy)*.5;p.shotActive=false;}}
   }
