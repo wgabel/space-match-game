@@ -107,12 +107,14 @@ class Session {
   if(this.cfg.centerDrop){
    // Find a free landing spot outward from the central intake. Never
    // force overlap, delete ore, or introduce continuous field motion.
+   family=family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)];
    const r=this.cfg.radius,cx=this.cfg.width/2,cy=this.cfg.height/2;
+   const template=this.bodyForm([{definitionId:this.catalog.form(family,1).id}]);
    for(let ring=0;ring<=5;ring++){
     const n=ring===0?1:Math.max(8,ring*8);
     for(let i=0;i<n;i++){
      const a=i*2*Math.PI/n+ring*.61,dist=ring*(2*r+5),x=cx+Math.cos(a)*dist,y=cy+Math.sin(a)*dist;
-     if(x<r||x>this.cfg.width-r||y<r||y>this.cfg.height-r||this.items.some(p=>Math.hypot(p.x-x,p.y-y)<p.r+r+3))continue;
+     if(!this.fits({...template,x,y},this.items)||this.items.some(p=>Math.hypot(p.x-x,p.y-y)<p.r+r+3))continue;
      const item=this.spawn(x,y,family);item.droppedAt=this.time;this.emit("dropped",{item:{...item}});return true;
     }
    }
