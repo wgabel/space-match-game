@@ -54,3 +54,19 @@ Current prototype arrival weights are Fe 25%, Cu 25%, C 50% (the RNG list has tw
 P5c implements the experimental values above in both mixed modes; ore weights, pacing, quota, 5/20/45 fuel rewards and 1/+10, 2/+20 iron repair are retained. The candidate two-form masses and sale values apply only in mixed mode. Original four-tier mode remains for comparison. Direct-only disables the processor in core and hides its destination; mixed + processor keeps it temporarily. Scripted recipe/routing tests cover fuel, repair, sale, priority and scatter; full human expedition viability remains open.
 
 P17 experiment: rough rocks precede raw Fe/Cu/C in Oblique Fling intake. Break two-hit rocks by taps or strong active impacts; seeded contents fixed on arrival, 1–2 tier-one outputs, no new recipes. Existing materials are not damageable. See PHYSICS_EXPERIMENTS.md P17.
+
+## P18 — fictional mineralogy and named deposits (approved starter direction)
+
+The user approved a fictional ore/mineral/manufacturing hierarchy inspired by space mining games, not their names or economy. P18 replaces player-facing iron, copper and carbon terminology. Preserve existing stable numeric material/recipe IDs and the transitional internal family/shape keys (Fe, Cu, C); those keys are not player-facing names. Ferron is the blue-grey structural mineral (101), Voltrium the orange conductive mineral (102), and Pyronite the dark red energy mineral (103). Existing refinement results become Ferron plate (111), Conductor (112), and Pyronite core (113); mixed products become Duranox alloy (201) and Flux cell (202). Legacy additional tiers retain their numeric IDs and use distinct fictional manufactured names. Existing sprites retain their silhouettes; the Pyronite sprite palette is recolored once at source decoding, preserving hard pixel alpha/nearest-neighbor sampling.
+
+The first five ore definitions are nonlaunchable, nonroutable two-hit deposits, all with the same P17 geometry, mass, durability and extraction behavior. Their names describe immutable compositions, not random contents rerolled on break. P17 probabilities are unchanged; successful arrival still chooses primary Ferron 25%, Voltrium 25%, Pyronite 50% for random drops, with a 30% Pyronite bonus for either metallic primary. Initial guaranteed primaries are unchanged.
+
+| Deposit | Definition ID | Exact extraction yield | Random arrival probability |
+|---|---:|---|---:|
+| Gravelspar | 401 | Ferron | 17.5% |
+| Voltraspar | 402 | Voltrium | 17.5% |
+| Cindervex | 403 | Pyronite | 50% |
+| Ferravex | 404 | Ferron + Pyronite | 7.5% |
+| Keldros | 405 | Voltrium + Pyronite | 7.5% |
+
+Voltraspar and Ferravex are new names chosen to fit P17's existing output combinations; Draxite (Ferron + Voltrium), Varnacite, Xenthore, Obscurite, Virellium and Nexarite remain proposed later content, not active loot. No new resource sinks, rarity odds or sector progression are introduced. Deposit textures and inclusions distinguish the primary and secondary minerals, using the existing pixel rasterizer. The gameplay surface remains icon-only. Settings help lists the actual deposit definitions and bound recipe guide; reports use display names in addition to stable recipe IDs. P18 acceptance requires unchanged legacy and extraction regression tests, exact immutable deposit identity/yield, distinguishable pixel palettes, no in-field text and playtest readability.
