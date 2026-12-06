@@ -99,25 +99,45 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
  }
  ctx.restore();
 }
+// Oblique rendering uses ground depth only; drop height is a pure visual
+// function of simulation time. No rotation or authoritative Z collisions.
+function obliqueDropPose(item,time,reducedMotion=false){
+ if(reducedMotion||item.droppedAt===undefined)return {height:0,squash:1};
+ let age=Math.max(0,time-item.droppedAt);
+ const initial=88+(item.id%5)*7,g=620,fall=Math.sqrt(2*initial/g);
+ if(age<fall)return {height:Math.max(0,initial-.5*g*age*age),squash:1};
+ age-=fall;
+ // Three successively smaller ballistic bounces, with a brief squash at contact.
+ for(let v=Math.sqrt(2*g*initial)*.47,b=0;b<3;b++,v*=.44){
+  const duration=2*v/g;
+  if(age<duration)return {height:Math.max(0,v*age-.5*g*age*age),squash:1-.16*Math.exp(-age*45)*Math.pow(.6,b)};
+  age-=duration;
+ }
+ return {height:0,squash:1};
+}
+function drawGroundShadow(ctx,x,y,r,height,k){
+ ctx.save();ctx.globalAlpha=.12+.43*(1-Math.min(1,Math.max(0,height)/120));ctx.fillStyle="#000";
+ ctx.beginPath();ctx.ellipse(x,y,r*.92,r*k*.55,0,0,Math.PI*2);ctx.fill();ctx.restore();
+}
 function createPresentationEffects({reducedMotion=false}={}){
  let effects=[];
  return {
   reset(){effects=[];},
-  observe(event,now,top){
+  observe(event,now,top,k=1){
    const key=event.type==='failedContact'?(event.scattered?'scatter':'bounce'):event.type;
    const style=effectStyles[key],point=event.item??event;
-   if(style&&Number.isFinite(point.x)&&Number.isFinite(point.y))effects.push({style,x:point.x,y:point.y+top,at:now});
+   if(style&&Number.isFinite(point.x)&&Number.isFinite(point.y))effects.push({style,x:point.x,y:point.y*k+top,k,at:now});
   },
   draw(ctx,now){
    effects=effects.filter(e=>now-e.at<e.style.duration);
    for(const e of effects){
     const f=Math.max(0,(now-e.at)/e.style.duration),distance=reducedMotion?18:12+f*26;
     ctx.save();ctx.globalAlpha=1-f;ctx.strokeStyle=e.style.color;ctx.lineWidth=1.6;
-    if(e.style.kind==='ring'||reducedMotion){ctx.beginPath();ctx.arc(e.x,e.y,distance,0,Math.PI*2);ctx.stroke();}
-    else for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(e.x+Math.cos(a)*distance,e.y+Math.sin(a)*distance);ctx.lineTo(e.x+Math.cos(a)*(distance+5),e.y+Math.sin(a)*(distance+5));ctx.stroke();}
+    if(e.style.kind==='ring'||reducedMotion){ctx.beginPath();ctx.ellipse(e.x,e.y,distance,distance*e.k,0,0,Math.PI*2);ctx.stroke();}
+    else for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(e.x+Math.cos(a)*distance,e.y+Math.sin(a)*distance*e.k);ctx.lineTo(e.x+Math.cos(a)*(distance+5),e.y+Math.sin(a)*(distance+5)*e.k);ctx.stroke();}
     ctx.restore();
    }
   }
  };
 }
-export {drawMineral,createPresentationEffects};
+export {drawMineral,createPresentationEffects,obliqueDropPose,drawGroundShadow};
