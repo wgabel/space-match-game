@@ -1,6 +1,21 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Center intake: deterministic legal landing positions, static ground, existing fling.
+ {
+ const make=()=>createSession({mode:"fling",seed:42,config:{centerDrop:true,initialCount:3,spawnEvery:1000,quotaCount:0,attackMin:1000,attackMax:1000}});
+ const s=make(),b=make();
+ assert(s.cfg.drift===0&&s.snapshot().centerDrop&&s.items.length===3,"center intake enabled");
+ assert(s.items[0].x===180&&s.items[0].y===196,"first drop exactly centered");
+ assert(s.items.every((p,i)=>s.items.every((q,j)=>i===j||!rockContact(p,q))),"initial drops do not overlap");
+ const before=s.items.map(p=>[p.x,p.y]);
+ for(let i=0;i<120;i++){s.tick();b.tick();}
+ assert(JSON.stringify(before)===JSON.stringify(s.items.map(p=>[p.x,p.y])),"no idle ground movement");
+ assert(s.dropOre()&&b.dropOre()&&s.items.at(-1).droppedAt===s.time,"scheduled drop uses central intake");
+ assert(JSON.stringify(s.snapshot())===JSON.stringify(b.snapshot()),"center drop deterministic");
+ assert(s.fling(s.items[0].id,-40,0).ok,"fling remains available");
+ }
+
  // Gravity batches: independent slots, stable original identities, ranked recipes.
  {
  const make=()=>createSession({mode:"gravity",seed:8,config:{initialCount:0,quotaCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000,drift:0}});
