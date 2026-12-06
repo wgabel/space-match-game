@@ -50,36 +50,40 @@ function bindCatalog(definitions,recipes){
  bound.sort((a,b)=>b.priority-a.priority||a.id-b.id);
  const definition=id=>defs.get(id)||fail("Unknown definition: "+id);
  // Recipe maps stay private inside the binder; expose only detached results.
- function resolve(left,right,{enabledRecipeIds=null}={}){
-  const all=[...left.members,...right.members].sort(compareItems);
-  if(!left.members.length||!right.members.length||all.length>4||new Set(all.map(i=>i.id)).size!==all.length)fail("Invalid contact members");
+ // One prefix, two contact participants, or three line-selected bodies.
+ // Every completed match must use at least one original instance from each group.
+ function resolveGroups(groups,{enabledRecipeIds=null}={}){
+  if(!Array.isArray(groups)||groups.length<1||groups.length>3||groups.some(g=>!g.members.length||g.members.length>2))fail("Invalid recipe groups");
+  const all=groups.flatMap(g=>g.members).sort(compareItems);
+  if(all.length>4||new Set(all.map(i=>i.id)).size!==all.length)fail("Invalid contact members");
   for(const i of all)definition(i.definitionId);
   const targetMembers=all.filter(i=>definition(i.definitionId).target===true);
   if(targetMembers.length>1)return {kind:"failed",members:all.map(i=>i.id)};
-  const target=targetMembers[0],leftIds=new Set(left.members.map(i=>i.id)),rightIds=new Set(right.members.map(i=>i.id));
+  const target=targetMembers[0],groupIds=groups.map(g=>new Set(g.members.map(i=>i.id)));
   const available=bound.filter(r=>(enabledRecipeIds===null||enabledRecipeIds.includes(r.id))&&r.targetId===target?.definitionId);
   const present=counts(all.map(i=>i.definitionId));
   for(const r of available){
    if(!subset(r.input,present))continue;
-   // At most four members: enumerate the legal triples, require both bodies,
+   // At most four members: enumerate legal triples, require every group,
    // choose lexicographically lowest instance IDs for interchangeable inputs.
    let selected=null;
    for(let i=0;i<all.length&&!selected;i++)for(let j=i+1;j<all.length&&!selected;j++)for(let k=j+1;k<all.length&&!selected;k++){
     const items=[all[i],all[j],all[k]];
-    if(!items.some(x=>leftIds.has(x.id))||!items.some(x=>rightIds.has(x.id)))continue;
+    if(!groupIds.every(ids=>items.some(x=>ids.has(x.id))))continue;
     if(same(counts(items.map(x=>x.definitionId)),r.input))selected=items;
    }
    if(!selected)continue;
    const consumed=selected.map(x=>x.id);
    return {kind:"complete",recipeId:r.id,consumed,outputs:[...r.output].sort((a,b)=>a[0]-b[0]).flatMap(([id,n])=>Array(n).fill(id)),leftovers:all.filter(x=>!consumed.includes(x.id)).map(x=>x.id)};
   }
-  // With two-body starter contacts, only two-member partials are useful.
-  const options=all.length===2?available.filter(r=>subset(present,r.input)).map(r=>({recipeId:r.id,
+  // One-member prefixes support line preview; two-member partials support contact and line.
+  const options=all.length<3?available.filter(r=>subset(present,r.input)).map(r=>({recipeId:r.id,
    missing:[...r.input].flatMap(([id,n])=>Array(n-(present.get(id)||0)).fill(id)),
    outputs:[...r.output].flatMap(([id,n])=>Array(n).fill(id))})): [];
   return options.length?{kind:"partial",options}:{kind:"failed",members:all.map(i=>i.id)};
  }
- return Object.freeze({definition,resolve});
+ const resolve=(left,right,options)=>resolveGroups([left,right],options);
+ return Object.freeze({definition,resolve,resolveGroups});
 }
 class ItemFixture {
  #catalog;#bodies=new Map();#stored=new Map();#nextItem=1;#nextBody=1;#settled=null;#canPlace;#enabled;

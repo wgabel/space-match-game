@@ -3,6 +3,14 @@ import {bindCatalog,ItemFixture} from './item-contract.mjs';
 import {Item as I,definitions,recipes,createStarterCatalog} from './starter-catalog.mjs';
 function checks(assert){
  const catalog=createStarterCatalog(),create=opts=>new ItemFixture(catalog,opts);
+ // The same resolver handles three separate line selections and contact groups.
+ const lineGroups=[I.iron,I.iron,I.carbon].map((definitionId,i)=>({members:[{id:i+1,definitionId}]}));
+ assert.equal(catalog.resolveGroups(lineGroups.slice(0,1)).kind,"partial");
+ assert.equal(catalog.resolveGroups(lineGroups.slice(0,2)).kind,"partial");
+ const linePlan=catalog.resolveGroups(lineGroups);
+ assert.equal(linePlan.recipeId,1004);assert.deepEqual(linePlan.outputs,[I.steel]);
+ assert.deepEqual(linePlan,catalog.resolve({members:lineGroups.slice(0,2).flatMap(g=>g.members)},lineGroups[2]));
+ assert.throws(()=>catalog.resolveGroups([lineGroups[0],lineGroups[0]]));
  const all=s=>s.snapshot().bodies.flatMap(b=>b.members);
  const body=(s,id)=>s.snapshot().bodies.find(b=>b.id===id);
  const defIds=s=>all(s).map(i=>i.definitionId).sort((a,b)=>a-b);

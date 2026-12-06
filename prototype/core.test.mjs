@@ -59,6 +59,24 @@ function checks(createSession,assert){
  const fourIds=g.items.flatMap(p=>p.members.map(m=>m.id)).sort((a,b)=>a-b);g.items[0].x=140;g.items[1].x=160;g.fling(g.items[0].id,-40,0);g.contacts();
  assert(g.items.length===2&&g.items.reduce((n,p)=>n+p.units*3**(p.tier-1),0)===4,"pair collision conserves all four units");
  assert(g.items.find(p=>p.tier===1).members[0].id===fourIds[3]&&!fourIds.includes(g.items.find(p=>p.tier===2).members[0].id),"pair plus pair retains original remainder and creates new product");
+ // Recipe output and leftover placement must be atomic, even in a tiny field.
+ assert(g.items.every((p,i)=>g.items.slice(i+1).every(q=>!rockContact(p,q))),"product and leftover do not overlap");
+ for(const units of [1,2]){
+  const jammed=createSession({mode:"fling",config:{initialCount:0,partialLifetime:20,width:30,height:30}});
+  const a=jammed.spawn(15,15,"Fe",1,units),b=jammed.spawn(15,15,"Fe",1,units);
+  const original=JSON.stringify(jammed.items.map(p=>p.members)),ids=[jammed.nextId,jammed.nextMemberId];
+  const events=[];jammed.subscribe(e=>events.push(e.type));
+  jammed.fling(a.id,-40,0);jammed.contacts();
+  assert(jammed.items.length===2&&JSON.stringify(jammed.items.map(p=>p.members))===original,"blocked contact preserves original members");
+  assert(jammed.nextId===ids[0]&&jammed.nextMemberId===ids[1]&&jammed.stats.merges===0&&events.includes("mergeBlocked"),"blocked contact allocates no identity or product");
+  assert(!a.shotActive&&!b.shotActive,"blocked contact ends active shot");
+ }
+ const line=createSession({mode:"line",config:{initialCount:0,quotaCount:0}});
+ const la=line.spawn(40,100,"Fe"),lb=line.spawn(100,100,"Fe"),lc=line.spawn(160,100,"Fe"),lf=line.spawn(240,100,"Fuel");
+ assert(line.preview([la.id])&&line.preview([la.id,lb.id])&&line.preview([la.id,lb.id,lc.id]),"line prefix and completion are recipe-backed");
+ assert(!line.preview([lf.id])&&!line.preview([la.id,lf.id])&&!line.preview([la.id,la.id]),"invalid line prefixes are rejected");
+ const plan=line.linePlan([la.id,lb.id,lc.id]);assert(plan.kind==="complete"&&plan.recipeId===1001,"line selects catalog recipe");
+ const le=[];line.subscribe(e=>le.push(e));assert(line.merge([la.id,lb.id,lc.id]).ok&&le.some(e=>e.recipeId===plan.recipeId&&e.item.members[0].definitionId===plan.outputs[0]),"line commits selected recipe output");
  const h=createSession({mode:"fling"});h.items=[];
  const shotIron=h.spawn(100,100,"Fe"),copper=h.spawn(120,100,"Cu");h.contacts();assert(h.items.length===2,"passive incompatible contacts are safe");
  shotIron.x=100;copper.x=120;assert(h.fling(shotIron.id,-50,0).ok,"launch");h.contacts();assert(h.items.length===2&&h.stats.destroyed===0&&h.stats.failedContacts===1&&h.items.every(p=>!p.shotActive),"wrong singles bounce intact");
