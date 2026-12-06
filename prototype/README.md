@@ -69,3 +69,5 @@ In Oblique Fling the center intake drops large rough rocks. Tap twice or hit the
 ### P18 fictional mineralogy
 
 Oblique Fling now extracts Ferron (blue-grey, repair), Voltrium (orange, conductive), and Pyronite (dark red, reactor energy) from Gravelspar, Voltraspar, Cindervex, Ferravex and Keldros. Refined and manufactured products: Ferron plate, Conductor, Pyronite core, Duranox alloy and Flux cell. Open ⚙ after starting for the catalog-derived deposit and recipe guide. Existing probabilities, mechanics, recipes and rewards remain unchanged; the playfield has no text labels.
+
+See the [item reference and graphics-agent contract](../ITEM_REFERENCE.md) for names, definition IDs, mechanics, visuals and distributions.

@@ -53,3 +53,5 @@ See [RECIPE_SYSTEM.md](RECIPE_SYSTEM.md) for the proposed starter five three-inp
 Revised A04: ordinary ores survive failed contacts; optional trauma-sensitive biological items or machinery are a future data-driven effect design, not a universal destruction rule. See [RECIPE_SYSTEM.md](RECIPE_SYSTEM.md).
 
 P18 active starter catalog supersedes mundane player-facing mineral names: Ferron, Voltrium, Pyronite; named ore deposits and exact contents in [ORE_SYSTEM.md](ORE_SYSTEM.md#p18--fictional-mineralogy-and-named-deposits-approved-starter-direction). Draxite, Virellium, Nexarite and related later deposits remain future sector candidates. No extra active families or changes to probabilities in P18.
+
+For current individual items and graphics-agent briefs, see [ITEM_REFERENCE.md](ITEM_REFERENCE.md). P18 current names and definitions there supersede historical mundane names in this sector-design draft. Future sector proposals remain provisional.
