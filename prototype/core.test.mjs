@@ -1,6 +1,22 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Static central intake is authoritative; elevation is presentation-only.
+ {
+ const s=createSession({mode:"fling",config:{fieldMode:"static-central",initialCount:0,quotaCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000}});
+ assert(s.cfg.drift===0&&s.snapshot().fieldMode==="static-central","static profile");
+ assert(s.dropOre()&&s.items[0].x===180&&s.items[0].y===196,"first drop at exact center");
+ const first=s.items[0];for(let i=0;i<120;i++)s.tick();
+ assert(first.x===180&&first.y===196,"no idle conveyor motion");
+ assert(s.dropOre(),"second central drop");
+ const second=s.items[1];
+ assert(second.droppedAt===s.time&&Math.hypot(second.x-180,second.y-196)<115&&!rockContact(first,second),"occupied center chooses nearby legal landing");
+ const a=createSession({mode:"gravity",config:{fieldMode:"static-central"}}),b=createSession({mode:"gravity",config:{fieldMode:"static-central"}});
+ assert(a.items.length===54,"dense central start retains requested population");
+ assert(a.items.every((p,i)=>a.items.slice(i+1).every(q=>!rockContact(p,q))),"central starting population does not overlap");
+ assert(JSON.stringify(a.snapshot())===JSON.stringify(b.snapshot()),"central intake deterministic");
+ const flat=createSession({mode:"fling",config:{initialCount:0}});flat.dropOre();assert(flat.items[0].y===flat.cfg.intakeHeight/2&&flat.cfg.drift===11,"legacy belt unchanged");
+ }
  // Gravity batches: independent slots, stable original identities, ranked recipes.
  {
  const make=()=>createSession({mode:"gravity",seed:8,config:{initialCount:0,quotaCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000,drift:0}});
