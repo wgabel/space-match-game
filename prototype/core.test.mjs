@@ -22,7 +22,14 @@ function checks(createSession,assert){
  assert(cap.items.length===6&&cap.playtestReport().gravity.bestBatch===3,"three merges without recursive refinement");
  const empty=make(),left=empty.spawn(120,120,"Cu");empty.placeGravity(120,120);for(let i=0;i<48;i++)empty.tick();
  assert(empty.get(left.id)===left&&left.gravityPoint===undefined,"unmatched body released intact");
+ const jam=createSession({mode:"gravity",config:{initialCount:0,quotaCount:0,width:15,height:15,drift:0,spawnEvery:1000,attackMin:1000,attackMax:1000}});
+ const ja=jam.spawn(7.5,7.5,"Fe"),jb=jam.spawn(7.5,7.5,"Cu"),next=jam.nextMemberId;
+ jam.placeGravity(7.5,7.5);for(let i=0;i<48;i++)jam.tick();
+ assert(jam.gravityPoints[0]?.blocked&&jam.items.length===2&&jam.nextMemberId===next&&jam.get(ja.id)===ja&&jam.get(jb.id)===jb,"blocked batch retains every original and allocates no identity");
+ jam.cfg.width=360;jam.cfg.height=392;for(let i=0;i<12;i++)jam.tick();
+ assert(jam.gravityPoints.length===0&&jam.items.length===2&&jam.items.every(p=>p.gravityPoint===undefined),"blocked release retries without losses");
  const a=createSession({mode:"gravity",seed:42}),b=createSession({mode:"gravity",seed:42});
+ assert(a.items.length===54&&a.cfg.radius===7&&a.cfg.maxFieldItems===60&&a.cfg.recipeMode==="direct","dense experimental field uses direct starter catalog");
  for(const game of [a,b]){game.placeGravity(120,150);game.placeGravity(250,220);for(let i=0;i<150;i++)game.tick();}
  assert(JSON.stringify(a.snapshot())===JSON.stringify(b.snapshot()),"gravity replay deterministic");
  }
