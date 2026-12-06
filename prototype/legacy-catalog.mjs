@@ -74,6 +74,9 @@ function createLegacyCatalog(cfg){
   if(id===undefined)throw Error("Unknown legacy material form: "+family+" "+tier);
   bound.definition(id);return id;
  };
+ // A read-only descriptive projection of the validated recipe catalog.
+ const describe=entries=>Object.freeze(entries.map(e=>Object.freeze({name:bound.definition(e.definitionId).name,count:e.count})));
+ const recipeGuide=Object.freeze(recipes.map(r=>Object.freeze({id:r.id,inputs:describe(r.inputs),outputs:describe(r.outputs)})));
  const deposits=cfg.roughIntake?depositTypes:Object.freeze([]);
  const oreFor=(primary,bonus=false)=>{
   const d=deposits.find(o=>o.contents[0]===primary&&o.contents.length===(bonus?2:1));
@@ -85,6 +88,6 @@ function createLegacyCatalog(cfg){
   if(!d)throw Error("Unknown deposit definition: "+id);
   return d.contents;
  };
- return Object.freeze({...bound,definitionId,form:(family,tier)=>bound.definition(definitionId(family,tier)),deposits,oreFor,oreContents});
+ return Object.freeze({...bound,definitionId,form:(family,tier)=>bound.definition(definitionId(family,tier)),deposits,oreFor,oreContents,recipeGuide});
 }
 export {createLegacyCatalog};
