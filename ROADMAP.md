@@ -183,4 +183,6 @@ A02: general item contract drafted in [ITEM_SYSTEM.md](ITEM_SYSTEM.md), pending 
 
 - [x] A03/A10/A15-DOC Item and asset reference: [ITEM_REFERENCE.md](ITEM_REFERENCE.md) records implemented IDs, names, characteristics, ore yields, values, recipes, current distribution, comparison-mode forms, future concepts and alternate-art handoff. Routed from AGENTS.md; documentation only, no balance or runtime changes.
 
-- [ ] A06/A09/A15-P19 Finite intake trial: exact remaining scheduled-drop count and proportional bar with ready/blocked/exhausted status; 24/40/80 additional successful drops by difficulty. No auto-settlement at exhaustion; preserve original modes, pacing and ore distribution. Core and simulated browser regressions passed; CI and human playtest pending. See PHYSICS_EXPERIMENTS.md P19.
+- [ ] A06/A09/A15-P19 Finite intake trial: exact remaining scheduled-drop count and proportional bar with ready/blocked/exhausted status; 24/40/80 additional successful drops by difficulty. No auto-settlement at exhaustion; preserve original modes, pacing and ore distribution. PR #34 passed web/APK CI and merged; human playtest pending. See PHYSICS_EXPERIMENTS.md P19.
+
+- [ ] A06/A15-P20 Center-only physical capacity: remove Oblique Fling count cap, check incoming rock placement only in visible central ring, pulse red while blocked, preserve supply and retry cadence. Whole-field fallback explicitly rejected. Core/browser regressions passed; CI and playtest pending.
