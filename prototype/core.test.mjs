@@ -1,6 +1,23 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Playtest metrics count successful actions only and never mutate the run.
+ {
+ const s=createSession({mode:"line",seed:81,config:{recipeMode:"direct",initialCount:0,quotaCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000}});
+ const a=s.spawn(40,100,"C"),b=s.spawn(100,100,"C"),c=s.spawn(160,100,"Cu");
+ assert(s.merge([a.id,b.id,c.id]).ok,"report fixture fuel recipe");
+ const fuel=s.items[0];s.energy=80;assert(s.route(fuel.id,"reactor").ok,"report fixture fuel delivery");
+ assert(!s.route(fuel.id,"reactor").ok,"stale fuel action rejected");
+ const steel=s.spawn(100,100,"Steel");assert(s.route(steel.id,"cargo",0).ok,"report fixture cargo");
+ const before=JSON.stringify(s.snapshot()),r=s.playtestReport();
+ assert(r.seed===81&&r.recipeMode==="direct"&&r.crafting.recipes[0].recipeId===1005&&r.crafting.recipes[0].count===1,"report identifies run and recipe");
+ assert(r.fuel.restored===20&&r.fuel.wasted===25&&r.fuel.inputs[0].count===1,"report distinguishes actual restored and wasted fuel");
+ assert(r.cargo.peak===1&&r.settlement===null,"running report is not settlement");
+ r.actions.merges=99;assert(JSON.stringify(s.snapshot())===before&&s.playtestReport().actions.merges===1,"report detached and read-only");
+ s.end("fixture");const ended=s.playtestReport();assert(ended.settlement.net===7&&ended.cargo.peak===1,"report preserves settlement and peak");
+ const j=createSession({config:{initialCount:0,maxFieldItems:0,spawnEvery:1/60,attackMin:1000,attackMax:1000}});
+ j.tick();assert(j.playtestReport().intake.blockedDrops===1&&j.playtestReport().intake.drops===0,"blocked intake counted once");
+ }
  // P5c experimental catalog: same intake, direct three-input recipes, two forms.
  {
  const make=(mode="fling",recipeMode="direct")=>createSession({mode,config:{recipeMode,initialCount:0,quotaCount:0,partialLifetime:20}});
