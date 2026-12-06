@@ -61,3 +61,7 @@ Rotate your Android phone to landscape. Press ↻ to start/restart; ⛶ requests
 ### P14 cosmetic motion
 
 In Oblique Fling, pieces tilt and change apparent perspective as they fall or move, hop briefly after impacts/merges and settle at rest. The actual field physics and fling commands are unchanged. Reduced-motion settings disable the extra animation. Available in both the web build and packaged Android app.
+
+### P17 rock extraction
+
+In Oblique Fling the center intake drops large rough rocks. Tap twice or hit them twice with strong deliberate flings; extract raw Fe/Cu/C, then merge and route as before. Colored inclusions indicate likely contents; cracks indicate one hit remaining. A crowded field can block extraction, but the rock stays intact until there is room. Small pixel particles appear on impacts, cracking and merging. Older modes retain their direct-ore intake.
