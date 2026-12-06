@@ -57,3 +57,7 @@ The game defaults to **Oblique Fling**. Open **Game settings & help** to change 
 ### P12 landscape and recessed cargo
 
 Rotate your Android phone to landscape. Press ↻ to start/restart; ⛶ requests fullscreen and landscape orientation when supported. ⚙ opens setup/help/report. The default Oblique Fling uses direct recipes, a wider field, visual gauges and aperture cues, a small top cargo hatch exposing only the tops of stored items, and a side recipe dock. Processor square removed; reserve remains at the right. Fling into the same physical chutes; drag visible cargo caps back to retrieve. Capacity remains eight. Original modes retain their comparison UI. Browser orientation lock is optional; manually rotate if unsupported.
+
+### P14 cosmetic motion
+
+In Oblique Fling, pieces tilt and change apparent perspective as they fall or move, hop briefly after impacts/merges and settle at rest. The actual field physics and fling commands are unchanged. Reduced-motion settings disable the extra animation. Available in both the web build and packaged Android app.
