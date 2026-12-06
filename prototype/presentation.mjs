@@ -63,6 +63,24 @@ function drawMotif(ctx,poly,r,style,ox,oy){
  }
  ctx.restore();
 }
+// Transparent, palette-limited 20–28px sprites cropped from the approved
+// pixel concept sheet. Embedded once so the standalone build stays offline.
+const pixelSpriteData=Object.freeze({"Fe":"iVBORw0KGgoAAAANSUhEUgAAABwAAAAbCAMAAABY1h8eAAAASFBMVEXh3+yOjKeBfpwXFR3Bv9UgGSsBAQFYVXE4Nky3tc5NS2WYlrGrqMQqKDmKiKVFQ1tqZ4R3dZAvLUFgXntBPldnZn2jobzNzONRyTplAAAAGHRSTlP//////wD///////////////////////9BUS7PAAABWUlEQVR42n3S2XYDIQgAUCYpIiigzvb/f1psJ2l6uvjmuQKKAP6z4NsuzfUHJjiX5ZZ+w5QMoJu19BMT88GwWqxHangW65WZxBqZySumVMq+Mu+Nmd9I9LrWhed5WyUDcykV6E6VH5hOjmJEDmFlqXBnri8I1EjrjDuMO1aWJ0ZQbzhzshUYii1/YaPchaGyRX4dpEiC6cJVyLFb6AmKMgjFL0yYt4xkvXvZcZMtdr1LPGii5aG51k7edEimjLFzosDUFtuUS10yrUphGY/CIh9oN+q1HKVqHtMwkp5LEUmQqFqDWqMzOj7jsHXPR9wFUg1YQ0Edt7B7PgpmGfOd0YFsRACaaUNHLHaUgnHjC3Gljrp+1INiy1JQ8ROHq/SuzVvU6zvEhwjNHkQTkru63DRP29u+q4r44z/nxMnuYyZtJC3i/OWzw5uPeYgC9Tmf8DWxPwcX/pv4dzrLGJP313T6AAAAAElFTkSuQmCC","Fe2":"iVBORw0KGgoAAAANSUhEUgAAABwAAAAWCAMAAADkSAzAAAAASFBMVEXZ2uh9gZ9gYXuUl7M0Mzw+QFsuLEG9wt4fGSsCAgI6O1Z2eZhYWXdERmNlZ4WztdD49/qFh6aWmbamqMXJy+LV1ulBQl6ho70GNMtbAAAAGHRSTlP//////////wD////////////////////tYPiwAAABBElEQVR42m3S25LDIAgGYJK2uwUUUHN4/zfd3yQ9pYs3mXwDMiDdz8GI45O+yL354ScEKaLVK5+QOXUaiuoaxO/IPE+laD8DRc5vuJEOENUaLvLCTrWW2itWCoH11A35OvnFocidApYXeyBHuENLKx6RRFI/O3KJiN/may1TmMiSZMxJcuKObkZBjssIJGnpeQmpwLWZ2UoR1ERGVBxxI4iB3KopuDeCVkxsy9onhKrFTHVWdJJ6L5Ies+XRLyAtk9zQPzpJ6bEW4qab+dT7R8HxuTHg2m1Qqrgviwm/NkH7loY6y02y/PCb7RMSjHVG4v2DjsHjl5N8PZjXys5Z/72hj/gD/VAZJCqvHecAAAAASUVORK5CYII=","Cu":"iVBORw0KGgoAAAANSUhEUgAAABwAAAAbCAMAAABY1h8eAAAASFBMVEVbJRvwlWHcZDGcOBwnFRjQdlWcSzPxsIe3dVz9zZ796tG4inAgGi0EAgJRKCUvFxirZlVoNi+WV0rNVyqGTUKxRiN4QzmSMxosXBzkAAAAGHRSTlP///////////////8A///////////////WCLACAAABT0lEQVR42m2SWXLEMAhEQZvtyQDaff+bBjRxaja+VH4CdbeB+1vR0xneWaTvkIhCQi/hE5LgkQLi6ekD0rbhlgBv/hPSDRGdhzEAdDy9wui22+lBpJSc90kv0LWG/oS+Z6vK9ALdiN5DNRQjP0MiN5wK5akMJxeWC5oC7URPtc6+IVv9QUIclJoblGutWbSPWWhBOtC5U1oL9h4mgVLkToEWbMq83k8zx25NYe7o6AGpNU+7juw9G9sOC8QZpMI0JJq5fSkRjeNAWJ25ThbBiDkmnSjiNY8T/BJkCru6lqgWfhDEj9bgBINqLddYuKhvha4BtDYUms9QilIGe6zwHpuXNk6AFV+oKYtW4QC9S9IuddW7yjS1sygDCWaFQwpl1qoXHnCV8t57tdkpcZDwgNdu2V8Ghjnt/dXwvGDF8l6hv6+JbV+52Je9pav+v/wCcxYjeH1xvXoAAAAASUVORK5CYII=","Cu2":"iVBORw0KGgoAAAANSUhEUgAAABwAAAAWCAMAAADkSAzAAAAASFBMVEW6YEL9zqPnjmD4tofifE1XJR0sEQv+7NKBMB0fGSwEAgKtVDpoKyGIOyl2MySjTDTSdU7HakaXRzL9p3Plh1tkKR7ulWZaKBxe5mNUAAAAGHRSTlP///////////8A///////////////////8QijtAAABCElEQVR42mXS27KDIAwFUPDWmiAkAfX///TscOzUtuiD45qdGDCsX4tOLKL+HL6ISDUo/esHklmzwqUY/BOJmlgxWClaK92QSATv2YNlGPZ0Q8qHMINgUxxTeiPRcWjgHuPmtLmGiw6dVDkwYkdyzC+MR2tNBVEZx+wxXDsRkKb4eAxDw4Cxsqd215wd18GkPsZJWmzz6RU9t22OJAFT2xZjSnvKSICzV10D+QTMVvD9ezIH25HqO0RqXUtFm36j5GvjB+mjc6gzKmKC7bTL1iClB1nrnL1Xer4IqBdWOXvyTd5TGgqHUBP6Lct6M+wQDnYR0ZryfE+9DxvnVdM33Y7sl37+oc/1By3gGtmfUCalAAAAAElFTkSuQmCC","C":"iVBORw0KGgoAAAANSUhEUgAAABwAAAAaCAMAAACTisy7AAAASFBMVEUfGi0BAQJQSWUrJzg4M0hIQlpCPVVZUnBwZ4gxLkFiWnh8c5WEepuRh6Y1MT6Kf6OglrQAAAAAAAAAAAAAAAAAAAAAAAAAAADb3PH/AAAAGHRSTlMA/////////////////////wAAAAAAAACL8UKlAAAA7ElEQVR42o2S23JDIQhFuaMeT9v//9rgLSZT2wkPKrMANyjAp4bN/kLuV2xHSOSe4ERRiYyKHotjCUYX8AGiWKIaB2Yvo/pmWQRCTOSBut/vRUFyS2vUUoIXWRi3eV4uc1+X+0VNKTl2qbtaX6+LopHUfJQIHBETCt3utR8DtUDBCdEsyw/BgtqozlYDit2TaSChWlaimmgZGiS1xDJawVHJOkMOq0SVttwWIL2CRot8f8NqlyflJ9TJRPKCffJiIAO2aVqGDYN5xMu8XucYhmgWWoNFhj1IXM/LSyYivL03PvPw9FEQ//mav+0BhYMEXTyh8HwAAAAASUVORK5CYII=","C2":"iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAMAAABF0y+mAAAASFBMVEUfGiwBAQI3NEspJzpNSmVZV3QvLUJEQVtoZoRAPVZ3dJOMiKiZlrNgXHhhYH6EgZy6uM+inbesqccfGyUyMT+mor/CwNcAAAACJ0qtAAAAGHRSTlMA/////////////////////////////wDE3qu7AAABIUlEQVR42q2SWXKDMBBEZ9fCYuws9z9qWhLYjkk+UhWqADGt12qkIfqHi1nMJCXmHzSSCCkibi8yPs3W0tEi7ijwXTL3EEBgPaAm1/ehQsrNrakuoTlLWK3cMVSkKTkZ8IyhzVMLQTy5rC45LyKaC6jF6jQSEl9uE+wAVjyKYr3Zm6ZNVJq2D0POiFq0pHnu0iAVgzpfqyOV++UylJ0kNQot+XMzW27fdoW4KAXmBiJuV3oRBb5CGpgxjaoO425LiYREUEljtReSCrWl686NOUdakIGC0OH7sLVeVqXlQWo/lmZ7rFiPMPjHfmQcmmCp7U6H63GaeDVWAavv4lMnMGuPYpSp7cepSYJGWiU69xc6TyjWE3aX+S0R/963zH9o8y/TnQZZ1srDCgAAAABJRU5ErkJggg==","Steel":"iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAMAAABF0y+mAAAASFBMVEV+j7VPXoXg6fkiJjpGTme3xualtdyBj7UfGSsxOlsCAQJ1hrCVps1rfKU0PWGCk7uKm8RicpolKkinttc3QmVYZ4/J1/FHVHoCGMGcAAAAGHRSTlP//////////wD////////////////////tYPiwAAABQ0lEQVR42m2SWbbEIAhEzfhUQHBK9r/ThybppAe+POdKUUoZ+1Xe+/NkvhEAnPgTemYeIkf/C4ohYiDgJv6EviMAilAp4xucBIlEm4A4Rxde0PtVWhMDGOItOdeEzKGHCIAgrIhyLi7cbhnFIIGQCC85BG2bOvTzjMgi+jqRbRtKSJN1TbZBhm0cMyOu21KKm6wOvKGagFFrc8EVOzn3gNjMaJXQbOiFo3w3pF8h2GFD4YR1UHA8JWf7N1vrrqK474ZPiNlOqfe0Ttr3inq8IKZTLuw17hGxzb7gevh3c63DQA1dW/Eq22GIsQ5R5DTb3c6pwzCrYMS1oTMJfltq0plFHdbKrCi9MuQNbAtkRyU2H86VV74U9u/BUQZYQvPv7/WbI26ajbZhZ/0zUIdbrynIqbwje8ekNg37E9rPpt+Jf9Y/EyIfeJP9g8sAAAAASUVORK5CYII=","Fuel":"iVBORw0KGgoAAAANSUhEUgAAABQAAAAcCAMAAABWBG9SAAAASFBMVEUa2teXk6pUUWoYT2vM1t8oKDWz/PUIqbgdMEcVaIu6tsaBfZZB8+hBPljEvc4fGy0BAQF5dI9uaoUJu8c4Nkox7OMTKDY09Opc9cJIAAAAGHRSTlP///////////////////8A//////////+pXs0sAAAA/UlEQVR42l2SjZLDIAiEwZ+obe9Aosn7v+khxqa9nXHGfK4RV4CGeMm+CIzFKibHb8gsGYayTC+oDbl6g97xc5iBEStTjE0VIztEVuhCCLikczegOIxjYUgiOoNOMDf9R5Xq2oIiGA1WeUMrfEJ1zgso1FKOgyjqyAT7hD2UA/btBUlXw7mgH/A8B9xumA3u4GlB2EpeTtr+b1dnvJ22vZ+wq/M6Hbqd3ntSCP2us1/wALDoKqUPmFjG3X8dtwPSCyAlTxqoBYIa4ZJ7PGd0muczPEwu4s9HniOkKnd0gtRwPGKtWaGVRJYnleKpttkPcHUIpVLoq0NW41xz+gNI7hl/gIEAcQAAAABJRU5ErkJggg==","Engine":"iVBORw0KGgoAAAANSUhEUgAAABwAAAAZCAMAAAAVHr4VAAAASFBMVEWnoaxeV2clICiBe4s6N0dtLCbWOC+gMytCPU7jSDfDvcTQytHFsKntV0N/gJO9tMIDAwMgGixqZXV5dIVJRVWMhpQtKTWblaPjyEOTAAAAGHRSTlP//////////////////////wD///////9yJ4tXAAABZklEQVR42n2R25LcIAxEJcDYY88musL//2kar2dTeUm7KF+OG1oSqZqxLsmj+0V770q4GxaZJJGn2zfs2/qIxabiP8bHqQ9UVuHBluTOLPrzA/09i13kXztpqS4nZU7BqUlFeMqc8g0FWQgCk2s9zIl1m0koxPgIlfOieZ3v9/u6zt8IvmAe4g0n0/QsuW0bc0CMvQBDfAwUU6eQ1y3BjnBBbhJrYrYqjWqoZcuxl324HIiiMiRUX1IFsHKtqntXl1jwrvmlMinh1BWkF/04902+ukqMUqg64Gv0UqUtuO3lq0tVBAycuZwQtm2A2BET4CGI7Psvz6wYjqPFqPO12NPRVvYarY2Iu7sLwnvSrQLzaKExwspydt3RXjPHKitXFBgNDbpHtkuahjRlwGPACBi8oMiGtgHFSvWRtVjbEuWCIYdy3uOa8/mDMJKp7HNm0rTVZVwY+shcU2Eb/JHF56XdU/mP/gALYCW5etD0OwAAAABJRU5ErkJggg==","Engine2":"iVBORw0KGgoAAAANSUhEUgAAABwAAAAYCAMAAADeQm2wAAAASFBMVEVIUm0hJzaOmbNcaY2hrMi6xNzCytxvnE9580YuVS4qMUuGsVpoqjx0gp1w7z0hGy0CAQI4Q2ZZZomLl7V2hahndJgyOFRsfKJGBm6sAAAAGHRSTlP///////////////////8A//////////+pXs0sAAABPUlEQVR42nWSiW7EIAxEzZFjd9vaYBv+/087QJpVVdUSKOHFeDwO8R2y4n5/MK3zPbrEqGaf/qYXVC0/ifIXWhNHXq9ehe8P6K4lVpD+qzKxRKWsiHGWOWTW1nRSEm38JCLZtz3v27ZjjQ0nC/oQ3M22UK5ozfImgEWqQUc086d16707gmuVdya0erOridAXJMDqSRpbf3b+OMPJJxsTIEvDOTJVrRfj4wvoDIBJaLk4ru02rg2P8ODAnQsN+DqEqA21gE6p1pogqJRx7evykLndrYDALcADNZdn0AYLeezTwJnZJOccNXIJqQyOGzGAmcmSHZXcO3Ntg3FzeD2ncohCHDr3HxgqJVqQ0MaAnO6BV6IF1UR9Kq6q+Feu6Q2BKJu1okS0mEaPcLpCnGseMI0JrCCskOYT1ent//ENBwUmr6T7Fq0AAAAASUVORK5CYII="});
+const pixelSprites=new Map();
+if(typeof Image==='function')for(const [key,data] of Object.entries(pixelSpriteData)){
+ const image=new Image();image.src='data:image/png;base64,'+data;pixelSprites.set(key,image);
+}
+function pixelSpriteKey(part){return ['Fe','Cu','C','Engine'].includes(part.family)&&part.tier>=2?part.family+'2':part.family;}
+function drawPixelPart(ctx,part,poly,r,dx,dy){
+ const image=pixelSprites.get(pixelSpriteKey(part));
+ if(!image?.complete||!image.naturalWidth||!image.naturalHeight)return false;
+ const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+ const w=(right-left)*r,h=(bottom-top)*r,scale=Math.min(w/image.naturalWidth,h/image.naturalHeight);
+ const sw=image.naturalWidth*scale,sh=image.naturalHeight*scale;
+ ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(image,(left+right)*r/2-sw/2+dx,(top+bottom)*r/2-sh/2+dy,sw,sh);
+ return true;
+}
 function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMotion=false}={}){
  const pieces=rockPieces(item),partial=item.units===2,parts=item.parts??pieces.map(()=>item);
  ctx.save();ctx.translate(x,y);
@@ -71,20 +89,23 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
   if(Number.isFinite(item.stability))drawProgressPerimeter(ctx,envelope,r,item.stability);
   else drawOutline(ctx,envelope,r,'#e6c77e',1.6,2.4);
  }
+ let allSprites=true;
  for(const [i,poly] of pieces.entries()){
   const style=mineralStyles[parts[i].shape]??mineralStyles[parts[i].family]??mineralStyles.Fe;
   // Subpixel cosmetic jiggle; the enclosing contour remains stationary.
   const dx=partial&&!reducedMotion?Math.sin(now*.008+item.id+i*Math.PI)*.65:0;
   const dy=partial&&!reducedMotion?Math.cos(now*.009+item.id+i*Math.PI)*.45:0;
-  tracePolygon(ctx,poly,r,dx,dy);ctx.fillStyle=style.fill;ctx.fill();
-  drawMotif(ctx,poly,r,style,dx,dy);
-  tracePolygon(ctx,poly,r,dx,dy);ctx.strokeStyle=style.edge;ctx.lineWidth=1.3;ctx.stroke();
-  if(partial&&!item.restorationTarget&&parts[0].family!==parts[1].family){const off=i===0?-.32:.32;ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=style.label;ctx.fillText(parts[i].family,off*r,off*r);}
+  if(!drawPixelPart(ctx,parts[i],poly,r,dx,dy)){
+   allSprites=false;tracePolygon(ctx,poly,r,dx,dy);ctx.fillStyle=style.fill;ctx.fill();
+   drawMotif(ctx,poly,r,style,dx,dy);
+   tracePolygon(ctx,poly,r,dx,dy);ctx.strokeStyle=style.edge;ctx.lineWidth=1.3;ctx.stroke();
+  }
+  if(!allSprites&&partial&&!item.restorationTarget&&parts[0].family!==parts[1].family){const off=i===0?-.32:.32;ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=style.label;ctx.fillText(parts[i].family,off*r,off*r);}
  }
  if(selected)drawOutline(ctx,convexEnvelope(pieces),r,'#7bffce',2,partial?5:3);
  const label=item.family==='Engine'?(item.tier===1?'ENG ×':'ENG ✓'):item.family==='Fuel'?'FUEL':item.family==='Steel'?'STL':item.family+' '+item.tier;
  ctx.font='bold '+(r<10?'7':'10')+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
- if(!partial||item.restorationTarget||parts[0].family===parts[1].family){ctx.fillStyle=(mineralStyles[parts[0].shape]??mineralStyles[item.family]??mineralStyles.Fe).label;ctx.fillText(r<10&&item.tier===1&&!['Fuel','Steel','Engine'].includes(item.family)?item.family:r<10&&item.family==='Fuel'?'F':label,0,partial?-1:0);}
+ if((!allSprites||item.tier>2)&&(!partial||item.restorationTarget||parts[0].family===parts[1].family)){ctx.fillStyle=(mineralStyles[parts[0].shape]??mineralStyles[item.family]??mineralStyles.Fe).label;ctx.fillText(r<10&&item.tier===1&&!['Fuel','Steel','Engine'].includes(item.family)?item.family:r<10&&item.family==='Fuel'?'F':label,0,partial?-1:0);}
  if(partial){
   ctx.fillStyle='#192128';ctx.fillRect(-10,r-7,20,10);ctx.font='9px system-ui';ctx.fillStyle='#f4d18c';ctx.fillText(item.stability===0?'WAIT':'2/3',0,r-2);
  }
