@@ -81,7 +81,7 @@ function drawPixelPart(ctx,part,poly,r,dx,dy){
  ctx.drawImage(image,(left+right)*r/2-sw/2+dx,(top+bottom)*r/2-sh/2+dy,sw,sh);
  return true;
 }
-function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMotion=false}={}){
+function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMotion=false,visualOnly=false}={}){
  const pieces=rockPieces(item),partial=item.units===2,parts=item.parts??pieces.map(()=>item);
  ctx.save();ctx.translate(x,y);
  if(partial){
@@ -100,15 +100,17 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
    drawMotif(ctx,poly,r,style,dx,dy);
    tracePolygon(ctx,poly,r,dx,dy);ctx.strokeStyle=style.edge;ctx.lineWidth=1.3;ctx.stroke();
   }
-  if(!allSprites&&partial&&!item.restorationTarget&&parts[0].family!==parts[1].family){const off=i===0?-.32:.32;ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=style.label;ctx.fillText(parts[i].family,off*r,off*r);}
+  if(!visualOnly&&!allSprites&&partial&&!item.restorationTarget&&parts[0].family!==parts[1].family){const off=i===0?-.32:.32;ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=style.label;ctx.fillText(parts[i].family,off*r,off*r);}
  }
  if(selected)drawOutline(ctx,convexEnvelope(pieces),r,'#7bffce',2,partial?5:3);
  const label=item.family==='Engine'?(item.tier===1?'ENG ×':'ENG ✓'):item.family==='Fuel'?'FUEL':item.family==='Steel'?'STL':item.family+' '+item.tier;
  ctx.font='bold '+(r<10?'7':'10')+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
- if((!allSprites||item.tier>2)&&(!partial||item.restorationTarget||parts[0].family===parts[1].family)){ctx.fillStyle=(mineralStyles[parts[0].shape]??mineralStyles[item.family]??mineralStyles.Fe).label;ctx.fillText(r<10&&item.tier===1&&!['Fuel','Steel','Engine'].includes(item.family)?item.family:r<10&&item.family==='Fuel'?'F':label,0,partial?-1:0);}
+ if(!visualOnly&&(!allSprites||item.tier>2)&&(!partial||item.restorationTarget||parts[0].family===parts[1].family)){ctx.fillStyle=(mineralStyles[parts[0].shape]??mineralStyles[item.family]??mineralStyles.Fe).label;ctx.fillText(r<10&&item.tier===1&&!['Fuel','Steel','Engine'].includes(item.family)?item.family:r<10&&item.family==='Fuel'?'F':label,0,partial?-1:0);}
  if(partial){
-  ctx.fillStyle='#192128';ctx.fillRect(-10,r-7,20,10);ctx.font='9px system-ui';ctx.fillStyle='#f4d18c';ctx.fillText(item.stability===0?'WAIT':'2/3',0,r-2);
+  if(visualOnly){for(let i=0;i<3;i++){ctx.beginPath();ctx.arc((i-1)*6,r-1,2.4,0,Math.PI*2);ctx.fillStyle=i<2?'#f4d18c':'#192128';ctx.fill();ctx.strokeStyle='#e6c77e';ctx.lineWidth=1;ctx.stroke();}}
+  else{ctx.fillStyle='#192128';ctx.fillRect(-10,r-7,20,10);ctx.font='9px system-ui';ctx.fillStyle='#f4d18c';ctx.fillText(item.stability===0?'WAIT':'2/3',0,r-2);}
  }
+ if(visualOnly&&item.tier>2){for(let i=0;i<Math.min(4,item.tier);i++){ctx.fillStyle='#e4c782';ctx.fillRect((i-(item.tier-1)/2)*4,r-2,3,3);}}
  if(hint){
   const good=hint==='partial'||hint==='complete',hx=r*.88,hy=-r*.88;
   ctx.beginPath();ctx.arc(hx,hy,6,0,Math.PI*2);ctx.fillStyle='#192128';ctx.fill();
