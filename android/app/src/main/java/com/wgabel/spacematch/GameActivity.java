@@ -60,11 +60,17 @@ public final class GameActivity extends Activity {
                         return errorResponse(500, "Missing game bundle");
                     }
                 }
+                // Embedded sprite data URIs need no network or filesystem access.
+                if ("data".equals(request.getUrl().getScheme())) return null;
                 return errorResponse(403, "Blocked");
             }
 
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !GAME_URL.equals(request.getUrl().toString());
+            }
+
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return !GAME_URL.equals(url);
             }
 
             @Override public void onPageFinished(WebView view, String url) {
@@ -131,6 +137,7 @@ public final class GameActivity extends Activity {
     @Override protected void onDestroy() {
         if (game != null) {
             game.stopLoading();
+            setContentView(new View(this));
             game.destroy();
             game = null;
         }
