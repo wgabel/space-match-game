@@ -65,3 +65,7 @@ In Oblique Fling, pieces tilt and change apparent perspective as they fall or mo
 ### P17 rock extraction
 
 In Oblique Fling the center intake drops large rough rocks. Tap twice or hit them twice with strong deliberate flings; extract raw Fe/Cu/C, then merge and route as before. Colored inclusions indicate likely contents; cracks indicate one hit remaining. A crowded field can block extraction, but the rock stays intact until there is room. Small pixel particles appear on impacts, cracking and merging. Older modes retain their direct-ore intake.
+
+### P18 fictional mineralogy
+
+Oblique Fling now extracts Ferron (blue-grey, repair), Voltrium (orange, conductive), and Pyronite (dark red, reactor energy) from Gravelspar, Voltraspar, Cindervex, Ferravex and Keldros. Refined and manufactured products: Ferron plate, Conductor, Pyronite core, Duranox alloy and Flux cell. Open ⚙ after starting for the catalog-derived deposit and recipe guide. Existing probabilities, mechanics, recipes and rewards remain unchanged; the playfield has no text labels.

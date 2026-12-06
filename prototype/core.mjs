@@ -90,17 +90,19 @@ class Session {
  // Shared immutable geometry/presentation projection from original definitions.
  bodyForm(members){
   const defs=members.map(m=>this.catalog.definition(m.definitionId));
-  const parts=Object.freeze(defs.map(d=>Object.freeze({family:d.family,tier:d.tier,shape:d.shape})));
-  return {family:parts[0].family,tier:parts[0].tier,parts,units:parts.length,launchable:defs.every(d=>d.launchable),restorationTarget:defs.some(d=>d.target===true),r:this.cfg.radius*(defs[0].launchable===false?1.5:parts.length===2?1.22:1)};
+  const parts=Object.freeze(defs.map(d=>Object.freeze({family:d.family,tier:d.tier,shape:d.shape,name:d.name})));
+  return {family:parts[0].family,tier:parts[0].tier,name:parts.map(p=>p.name).join(" + "),parts,units:parts.length,launchable:defs.every(d=>d.launchable),restorationTarget:defs.some(d=>d.target===true),r:this.cfg.radius*(defs[0].launchable===false?1.5:parts.length===2?1.22:1)};
  }
  spawn(x,y,family,tier=1,units=1){
   family=family??["Fe","Cu","C","C"][Math.floor(this.rng.next()*4)];
-  const definition=this.catalog.form(family,tier);
-  if((units!==1&&units!==2)||(family==="Rock"&&units!==1))throw Error("Invalid body member count");
+  return this.#spawnDefinition(x,y,this.catalog.form(family,tier),units);
+ }
+ #spawnDefinition(x,y,definition,units=1){
+  if((units!==1&&units!==2)||(definition.family==="Rock"&&units!==1))throw Error("Invalid body member count");
   const radius=this.cfg.radius;
   const members=Object.freeze(Array.from({length:units},()=>this.#newMember(definition.id)));
   const item={id:this.nextId++,...this.bodyForm(members),x:x??radius+this.rng.next()*(this.cfg.width-2*radius),y:y??this.cfg.intakeHeight/2,vx:0,vy:0,members,shotActive:false};
-  if(family==="Rock"){item.hitsRemaining=2;item.contents=Object.freeze(["Fe"]);}
+  if(definition.family==="Rock"){item.hitsRemaining=2;item.contents=this.catalog.oreContents(definition.id);}
   this.items.push(item);return item;
  }
  // Drop from above the 2D plane onto an unoccupied position inside the visible intake.
@@ -118,8 +120,9 @@ class Session {
     for(let i=0;i<n;i++){
      const a=i*2*Math.PI/n+ring*.61,dist=ring*(2*template.r+5),x=cx+Math.cos(a)*dist,y=cy+Math.sin(a)*dist;
      if(!this.fits({...template,x,y},this.items)||this.items.some(p=>Math.hypot(p.x-x,p.y-y)<p.r+template.r+3))continue;
-     const item=this.spawn(x,y,dropFamily);
-     if(this.cfg.roughIntake){const contents=[family];if(family!=="C"&&this.rng.next()<.3)contents.push("C");item.contents=Object.freeze(contents);}
+     // Choose the named deposit only after placement succeeds; same RNG
+     // draws and output quantities as P17, now bound to its definition.
+     const item=this.cfg.roughIntake?this.#spawnDefinition(x,y,this.catalog.oreFor(family,family!=="C"&&this.rng.next()<.3)):this.spawn(x,y,dropFamily);
      item.droppedAt=this.time;this.emit("dropped",{item:{...item}});return true;
     }
    }
@@ -163,12 +166,12 @@ class Session {
  definitionFor(p){return this.catalog.definition(p.members[0].definitionId);}
  cargoBin(){return this.cfg.centerDrop?{width:240,height:76,left:this.cfg.width/2-56,right:this.cfg.width/2+56,open:this.cargo.some(p=>!p)}:null;}
  sideChutes(){const half=Math.min(48,this.cfg.height*.2),mid=this.cfg.height/2;return this.cfg.centerDrop?[{target:"reactor",side:"left",start:mid-half,end:mid+half,open:true},{target:"repair",side:"right",start:mid-half,end:mid+half,open:this.breach>0}]:[];}
- snapshot(){return {cargoBin:this.cargoBin(),sideChutes:this.sideChutes(),centerDrop:!!this.cfg.centerDrop,gravity:this.mode==="gravity"?{radius:this.cfg.gravityRadius,capacity:this.cfg.gravityCapacity,slots:this.gravityReady.map((ready,i)=>this.gravityPoints.some(p=>p.slot===i)?"active":Math.max(0,(ready-this.tickIndex)*this.cfg.dt)),points:this.gravityPoints.map(p=>({id:p.id,x:p.x,y:p.y,count:p.ids.length,progress:Math.min(1,(this.tickIndex-p.start)/(p.end-p.start)),blocked:p.blocked}))}:null,mode:this.mode,recipeMode:this.cfg.recipeMode,level:this.level,levelName:LEVELS[this.level].name,intake:{height:this.cfg.intakeHeight,animation:this.cfg.dropAnimation,interval:this.cfg.spawnEvery,capacity:this.cfg.maxFieldItems,remaining:Math.max(0,this.nextSpawn-this.time)},items:this.items.map(p=>({...p,stability:p.expiresAtTick===undefined?null:Math.max(0,(p.expiresAtTick-this.tickIndex)/(p.expiresAtTick-p.createdAtTick))})),cargo:this.cargo.map(p=>p&&({...p,cargoPose:p.cargoPose?{...p.cargoPose}:undefined})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,tickIndex:this.tickIndex,partialLifetime:this.mode==="fling"?this.cfg.partialLifetime:0,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.definitionFor(p).value:0),0),stats:{...this.stats}};}
+ snapshot(){return {cargoBin:this.cargoBin(),sideChutes:this.sideChutes(),centerDrop:!!this.cfg.centerDrop,gravity:this.mode==="gravity"?{radius:this.cfg.gravityRadius,capacity:this.cfg.gravityCapacity,slots:this.gravityReady.map((ready,i)=>this.gravityPoints.some(p=>p.slot===i)?"active":Math.max(0,(ready-this.tickIndex)*this.cfg.dt)),points:this.gravityPoints.map(p=>({id:p.id,x:p.x,y:p.y,count:p.ids.length,progress:Math.min(1,(this.tickIndex-p.start)/(p.end-p.start)),blocked:p.blocked}))}:null,mode:this.mode,recipeMode:this.cfg.recipeMode,level:this.level,levelName:LEVELS[this.level].name,intake:{height:this.cfg.intakeHeight,animation:this.cfg.dropAnimation,interval:this.cfg.spawnEvery,capacity:this.cfg.maxFieldItems,remaining:Math.max(0,this.nextSpawn-this.time)},items:this.items.map(p=>({...p,stability:p.expiresAtTick===undefined?null:Math.max(0,(p.expiresAtTick-this.tickIndex)/(p.expiresAtTick-p.createdAtTick))})),cargo:this.cargo.map(p=>p&&({...p,cargoPose:p.cargoPose?{...p.cargoPose}:undefined})),reserve:this.reserve.map(p=>p&&({...p})),energy:this.energy,hull:this.hull,breach:this.breach,time:this.time,tickIndex:this.tickIndex,partialLifetime:this.mode==="fling"?this.cfg.partialLifetime:0,status:this.status,payout:this.payout,grossSale:this.grossSale,penalty:this.penalty,quota:{...this.quota,name:this.catalog.form(this.quota.family,this.quota.tier).name,open:this.quota.delivered<this.quota.required,left:(this.cfg.width-this.cfg.chuteWidth)/2,right:(this.cfg.width+this.cfg.chuteWidth)/2,pendingFine:this.quota.wrong*this.cfg.quotaWrongFine},reason:this.reason,processor:this.processor&&({...this.processor}),value:this.cargo.reduce((s,p)=>s+(p?this.definitionFor(p).value:0),0),stats:{...this.stats}};}
  // On-demand detached diagnostic; never modifies the run or consumes RNG.
  playtestReport(){
   const s=this.snapshot(),round=x=>Math.round(x*100)/100,m=this.metrics;
   const inputs=Object.entries(m.reactorInputs).map(([id,count])=>{const d=this.catalog.definition(Number(id));return {item:d.name,count};});
-  const outputs=Object.entries(m.recipeOutputs).map(([id,count])=>({recipeId:Number(id),count}));
+  const outputs=Object.entries(m.recipeOutputs).map(([id,count])=>({recipeId:Number(id),product:this.catalog.recipeGuide.find(r=>r.id===Number(id)).outputs.map(o=>o.name).join(' + '),count}));
   return {version:1,seed:this.seed,centerDrop:!!this.cfg.centerDrop,mode:this.mode,recipeMode:this.cfg.recipeMode,level:s.level,partialLifetime:s.partialLifetime,
    seconds:round(s.time),status:s.status,reason:s.reason||null,energy:round(s.energy),hull:round(s.hull),breach:s.breach,
    quota:{required:s.quota.required,delivered:s.quota.delivered,wrong:s.quota.wrong},
@@ -517,7 +520,7 @@ class Session {
  recipeOptions(id){
   const p=this.get(id);if(!p||this.status!=="running"||this.expiredPartial(p))return [];
   const plan=this.catalog.resolveGroups([p]);
-  const describe=id=>{const d=this.catalog.definition(id);return {family:d.family,tier:d.tier,shape:d.shape,units:1};};
+  const describe=id=>{const d=this.catalog.definition(id);return {family:d.family,tier:d.tier,shape:d.shape,name:d.name,units:1};};
   return plan.kind==="partial"?plan.options.map(o=>({recipeId:o.recipeId,missing:o.missing.map(describe),outputs:o.outputs.map(describe)})):[];
  }
  // Nonmutating indication of existing fling policy, not a trajectory forecast.

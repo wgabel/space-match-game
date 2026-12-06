@@ -16,6 +16,23 @@ const legacyRefinements=Object.freeze({
  Cu:Object.freeze([1002,1102,1202]),
  C:Object.freeze([1003,1103,1203])
 });
+// Display names belong to definitions, not the stable family/recipe keys.
+const materialNames=Object.freeze({
+ Fe:Object.freeze(["Ferron","Ferron plate","Ferron laminate","Ferron structural block"]),
+ Cu:Object.freeze(["Voltrium","Conductor","Voltrium circuit","Voltrium array"]),
+ C:Object.freeze(["Pyronite","Pyronite core","Pyronite cluster","Pyronite matrix"]),
+ Steel:Object.freeze(["Duranox alloy"]),
+ Fuel:Object.freeze(["Flux cell"])
+});
+// Deposits are different definitions, not different refinement tiers.
+// Preserve P17's primary family distribution and optional Pyronite yield.
+const depositTypes=Object.freeze([
+ {id:401,name:"Gravelspar",contents:["Fe"]},
+ {id:402,name:"Voltraspar",contents:["Cu"]},
+ {id:403,name:"Cindervex",contents:["C"]},
+ {id:404,name:"Ferravex",contents:["Fe","C"]},
+ {id:405,name:"Keldros",contents:["Cu","C"]}
+].map(d=>Object.freeze({...d,contents:Object.freeze(d.contents)})));
 function createLegacyCatalog(cfg){
  if(!Array.isArray(cfg.prices)||cfg.prices.length<1||cfg.prices.length>4)throw Error("Invalid legacy tier count");
  const definitions=[],recipes=[];
@@ -35,7 +52,7 @@ function createLegacyCatalog(cfg){
    if(fuelEnergy>0)routes.push("reactor");
    if(repairBreach)routes.push("repair");
    if(processor&&tier===1&&(family==="C"||family==="Cu"))routes.push("processor");
-   definitions.push({id:forms[i],familyId:familyIds[family],family,tier,name:family+" "+tier,shape:mixed&&tier===2?family+"2":family,
+   definitions.push({id:forms[i],familyId:familyIds[family],family,tier,name:materialNames[family][i],shape:mixed&&tier===2?family+"2":family,
     mass:mixed?experimentalMass[family][i]:(cfg.materialMass[family]??1)*(cfg.tierMassScale[i]??1),value:mixed?experimentalValues[family][i]:cfg.prices[i],
     fuelEnergy,repairBreach,repairHull,launchable:true,routes});
    if(i+1<limit)recipes.push({id:legacyRefinements[family][i],priority:10,
@@ -50,13 +67,27 @@ function createLegacyCatalog(cfg){
   for(const [i,id] of legacyForms.Engine.entries())definitions.push({id,familyId:7,family:"Engine",tier:i+1,name:i?"Functional engine":"Damaged engine",shape:i?"Engine2":"Engine",mass:12,value:i?18:4,launchable:false,target:i===0,routes:["cargo"]});
   recipes.push({id:1006,priority:10,targetId:301,inputs:[{definitionId:301,count:1},{definitionId:111,count:1},{definitionId:112,count:1}],outputs:[{definitionId:302,count:1}]});
  }
- if(cfg.roughIntake)definitions.push({id:401,familyId:8,family:"Rock",tier:1,name:"Unprocessed rock",shape:"Rock",mass:3,value:0,launchable:false,routes:[]});
+ if(cfg.roughIntake)for(const d of depositTypes)definitions.push({id:d.id,familyId:8,family:"Rock",tier:1,name:d.name,shape:"Rock",mass:3,value:0,launchable:false,routes:[]});
  const bound=bindCatalog(definitions,recipes);
  const definitionId=(family,tier)=>{
   const id=legacyForms[family]?.[tier-1];
   if(id===undefined)throw Error("Unknown legacy material form: "+family+" "+tier);
   bound.definition(id);return id;
  };
- return Object.freeze({...bound,definitionId,form:(family,tier)=>bound.definition(definitionId(family,tier))});
+ // A read-only descriptive projection of the validated recipe catalog.
+ const describe=entries=>Object.freeze(entries.map(e=>Object.freeze({name:bound.definition(e.definitionId).name,count:e.count})));
+ const recipeGuide=Object.freeze(recipes.map(r=>Object.freeze({id:r.id,inputs:describe(r.inputs),outputs:describe(r.outputs)})));
+ const deposits=cfg.roughIntake?depositTypes:Object.freeze([]);
+ const oreFor=(primary,bonus=false)=>{
+  const d=deposits.find(o=>o.contents[0]===primary&&o.contents.length===(bonus?2:1));
+  if(!d)throw Error("Unknown deposit combination");
+  return bound.definition(d.id);
+ };
+ const oreContents=id=>{
+  const d=deposits.find(o=>o.id===id);
+  if(!d)throw Error("Unknown deposit definition: "+id);
+  return d.contents;
+ };
+ return Object.freeze({...bound,definitionId,form:(family,tier)=>bound.definition(definitionId(family,tier)),deposits,oreFor,oreContents,recipeGuide});
 }
 export {createLegacyCatalog};

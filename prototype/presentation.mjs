@@ -91,13 +91,27 @@ function rasterizeSprite(source,m,x,y,w,h){
 // Decode once per source. Reuse a small scratch surface, never read back the field.
 const spriteSources=new WeakMap();
 let spriteScratch=null;
+// Re-palette the existing carbon silhouettes as a warm, energy-bearing
+// crystal. This deliberately changes the source palette, not its sampling.
+function pyronitePalette(source){
+ const data=new Uint8ClampedArray(source.data);
+ for(let i=0;i<data.length;i+=4){
+  if(!data[i+3])continue;
+  const light=(data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722)/255;
+  data[i]=Math.round(22+light*220);
+  data[i+1]=Math.round(13+light*107);
+  data[i+2]=Math.round(22+light*77);
+ }
+ return {width:source.width,height:source.height,data};
+}
 function spriteSource(image){
  if(spriteSources.has(image))return spriteSources.get(image);
  const surface=document.createElement('canvas');
  surface.width=image.naturalWidth;surface.height=image.naturalHeight;
  const c=surface.getContext('2d',{willReadFrequently:true});
  c.imageSmoothingEnabled=false;c.drawImage(image,0,0);
- const source=c.getImageData(0,0,surface.width,surface.height);
+ let source=c.getImageData(0,0,surface.width,surface.height);
+ if(image===pixelSprites.get('C')||image===pixelSprites.get('C2'))source=pyronitePalette(source);
  spriteSources.set(image,source);return source;
 }
 function drawRasterSprite(ctx,image,x,y,w,h){drawRasterSource(ctx,spriteSource(image),x,y,w,h);}
@@ -145,16 +159,22 @@ const roughRockRows=[
  "................"
 ];
 const roughRockSources=new Map();
-function roughRockSource(family,cracked){
- const key=family+":"+cracked;if(roughRockSources.has(key))return roughRockSources.get(key);
- const palette=[[0,0,0],[44,38,39],[89,76,71],[125,110,96],[164,146,124]];
- const glint=family==="Fe"?[176,208,225]:family==="Cu"?[222,132,65]:[51,59,73];
- const glintDark=family==="C"?[28,33,42]:glint.map(v=>Math.round(v*.65));
+function roughRockSource(contents,cracked){
+ const families=Array.isArray(contents)?contents:[contents],family=families[0];
+ const key=families.join("+")+":"+cracked;if(roughRockSources.has(key))return roughRockSources.get(key);
+ // The surrounding matrix and two inclusions identify the deposit.
+ const palette=family==="Fe"?[[0,0,0],[34,40,47],[71,82,91],[105,120,128],[150,164,170]]:
+  family==="Cu"?[[0,0,0],[48,34,32],[102,70,53],[144,105,73],[184,145,100]]:
+  [[0,0,0],[40,29,39],[81,53,60],[118,78,79],[158,108,97]];
+ const mineralGlint=f=>f==="Fe"?[176,208,225]:f==="Cu"?[242,168,92]:[242,99,82];
+ const glint=mineralGlint(family),secondary=mineralGlint(families[1]??family);
+ const dark=c=>c.map(v=>Math.round(v*.55));
  const pixels=new Uint8ClampedArray(16*16*4);
  const set=(x,y,c)=>{const i=(y*16+x)*4;pixels.set([...c,255],i);};
  for(let y=0;y<16;y++)for(let x=0;x<16;x++){const n=Number(roughRockRows[y][x]);if(n)set(x,y,palette[n]);}
- for(const [x,y] of [[5,5],[6,5],[5,6],[10,9],[11,9],[10,10]])set(x,y,glintDark);
- set(5,5,glint);set(10,9,glint);
+ for(const [x,y] of [[5,5],[6,5],[5,6]])set(x,y,dark(glint));
+ for(const [x,y] of [[11,10],[12,10],[11,11]])set(x,y,dark(secondary));
+ set(5,5,glint);set(11,10,secondary);
  if(cracked){
   for(const [x,y] of [[8,2],[8,3],[7,4],[7,5],[8,6],[9,7],[9,8],[8,9],[7,10],[7,11],[6,12],[6,13],[10,8],[11,7],[12,7],[13,6],[14,6]])set(x,y,[24,22,25]);
   for(const [x,y] of [[9,3],[8,4],[8,5],[9,6],[10,7],[10,8],[9,9],[8,10],[8,11],[7,12]])set(x,y,glint);
@@ -166,7 +186,7 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
  ctx.save();ctx.translate(x,y);
  if(item.family==='Rock'){
   const size=Math.round(r*2),offset=-Math.floor(size/2);
-  drawRasterSource(ctx,roughRockSource(item.contents?.[0]??'Fe',item.hitsRemaining===1),offset,offset,size,size);
+  drawRasterSource(ctx,roughRockSource(item.contents??['Fe'],item.hitsRemaining===1),offset,offset,size,size);
   ctx.restore();return;
  }
  if(partial){
@@ -185,12 +205,12 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
    drawMotif(ctx,poly,r,style,dx,dy);
    tracePolygon(ctx,poly,r,dx,dy);ctx.strokeStyle=style.edge;ctx.lineWidth=1.3;ctx.stroke();
   }
-  if(!visualOnly&&!allSprites&&partial&&!item.restorationTarget&&parts[0].family!==parts[1].family){const off=i===0?-.32:.32;ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=style.label;ctx.fillText(parts[i].family,off*r,off*r);}
+  if(!visualOnly&&!allSprites&&partial&&!item.restorationTarget&&parts[0].family!==parts[1].family){const off=i===0?-.32:.32;ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=style.label;ctx.fillText((parts[i].name??parts[i].family).slice(0,3).toUpperCase(),off*r,off*r);}
  }
  if(selected)drawOutline(ctx,convexEnvelope(pieces),r,'#7bffce',2,partial?5:3);
- const label=item.family==='Engine'?(item.tier===1?'ENG ×':'ENG ✓'):item.family==='Fuel'?'FUEL':item.family==='Steel'?'STL':item.family+' '+item.tier;
+ const label=item.family==='Engine'?(item.tier===1?'ENG ×':'ENG ✓'):(parts[0].name??item.family).slice(0,3).toUpperCase()+(item.tier>1?' '+item.tier:'');
  ctx.font='bold '+(r<10?'7':'10')+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
- if(!visualOnly&&(!allSprites||item.tier>2)&&(!partial||item.restorationTarget||parts[0].family===parts[1].family)){ctx.fillStyle=(mineralStyles[parts[0].shape]??mineralStyles[item.family]??mineralStyles.Fe).label;ctx.fillText(r<10&&item.tier===1&&!['Fuel','Steel','Engine'].includes(item.family)?item.family:r<10&&item.family==='Fuel'?'F':label,0,partial?-1:0);}
+ if(!visualOnly&&(!allSprites||item.tier>2)&&(!partial||item.restorationTarget||parts[0].family===parts[1].family)){ctx.fillStyle=(mineralStyles[parts[0].shape]??mineralStyles[item.family]??mineralStyles.Fe).label;ctx.fillText(r<10?label.slice(0,3):label,0,partial?-1:0);}
  if(partial){
   if(visualOnly){for(let i=0;i<3;i++){ctx.beginPath();ctx.arc((i-1)*6,r-1,2.4,0,Math.PI*2);ctx.fillStyle=i<2?'#f4d18c':'#192128';ctx.fill();ctx.strokeStyle='#e6c77e';ctx.lineWidth=1;ctx.stroke();}}
   else{ctx.fillStyle='#192128';ctx.fillRect(-10,r-7,20,10);ctx.font='9px system-ui';ctx.fillStyle='#f4d18c';ctx.fillText(item.stability===0?'WAIT':'2/3',0,r-2);}
