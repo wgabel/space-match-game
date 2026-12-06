@@ -99,25 +99,50 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
  }
  ctx.restore();
 }
+// Oblique view compresses only ground depth. Height is a pure visual
+// query using simulation age; no extra mutable physics state.
+const obliqueProjection=Object.freeze({
+ factor:.72,
+ ground(x,y,top,height){return {x,y:top+height*(1-this.factor)+y*this.factor};},
+ inverse(x,y,top,height){return {x,y:(y-top-height*(1-this.factor))/this.factor};}
+});
+function dropHeight(item,time,reducedMotion=false){
+ if(reducedMotion||item.droppedAt===undefined||item.gravityPoint!==undefined)return 0;
+ let t=Math.max(0,time-item.droppedAt);
+ const height=66+(item.id%5)*5,g=500,fall=Math.sqrt(2*height/g);
+ if(t<fall)return Math.max(0,height-.5*g*t*t);
+ t-=fall;let speed=g*fall*.44;
+ for(let i=0;i<3;i++){
+  const duration=2*speed/g;
+  if(t<duration)return Math.max(0,speed*t-.5*g*t*t);
+  t-=duration;speed*=.44;
+ }
+ return 0;
+}
+function shadowOpacity(height){return .13+.42*(1-Math.min(1,Math.max(0,height)/86));}
+function drawGroundShadow(ctx,item,x,y,height){
+ ctx.save();ctx.globalAlpha=shadowOpacity(height);ctx.fillStyle='#070b0e';
+ ctx.beginPath();ctx.ellipse(x,y,item.r*.88,item.r*.36,0,0,Math.PI*2);ctx.fill();ctx.restore();
+}
 function createPresentationEffects({reducedMotion=false}={}){
  let effects=[];
  return {
   reset(){effects=[];},
-  observe(event,now,top){
+  observe(event,now,top,project=null){
    const key=event.type==='failedContact'?(event.scattered?'scatter':'bounce'):event.type;
    const style=effectStyles[key],point=event.item??event;
-   if(style&&Number.isFinite(point.x)&&Number.isFinite(point.y))effects.push({style,x:point.x,y:point.y+top,at:now});
+   if(style&&Number.isFinite(point.x)&&Number.isFinite(point.y)){const p=project?project(point.x,point.y):{x:point.x,y:point.y+top};effects.push({style,x:p.x,y:p.y,at:now,depth:project?obliqueProjection.factor:1});}
   },
   draw(ctx,now){
    effects=effects.filter(e=>now-e.at<e.style.duration);
    for(const e of effects){
     const f=Math.max(0,(now-e.at)/e.style.duration),distance=reducedMotion?18:12+f*26;
     ctx.save();ctx.globalAlpha=1-f;ctx.strokeStyle=e.style.color;ctx.lineWidth=1.6;
-    if(e.style.kind==='ring'||reducedMotion){ctx.beginPath();ctx.arc(e.x,e.y,distance,0,Math.PI*2);ctx.stroke();}
-    else for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(e.x+Math.cos(a)*distance,e.y+Math.sin(a)*distance);ctx.lineTo(e.x+Math.cos(a)*(distance+5),e.y+Math.sin(a)*(distance+5));ctx.stroke();}
+    if(e.style.kind==='ring'||reducedMotion){ctx.beginPath();ctx.ellipse(e.x,e.y,distance,distance*e.depth,0,0,Math.PI*2);ctx.stroke();}
+    else for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(e.x+Math.cos(a)*distance,e.y+Math.sin(a)*distance*e.depth);ctx.lineTo(e.x+Math.cos(a)*(distance+5),e.y+Math.sin(a)*(distance+5)*e.depth);ctx.stroke();}
     ctx.restore();
    }
   }
  };
 }
-export {drawMineral,createPresentationEffects};
+export {drawMineral,createPresentationEffects,obliqueProjection,dropHeight,shadowOpacity,drawGroundShadow};
