@@ -1,6 +1,26 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Top aperture and deterministic free cargo pile (no merging in storage).
+ {
+ const make=()=>createSession({mode:"fling",config:{centerDrop:true,recipeMode:"direct",initialCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000,quotaCount:0}});
+ const s=make(),b=s.cargoBin();
+ assert(b.open&&b.left===124&&b.right===236,"cargo opening geometry");
+ assert(!s.route(s.spawn(180,35,"Fe").id,"cargo").ok,"cargo cannot be dragged directly");
+ const first=s.items[0];s.fling(first.id,0,80);for(let i=0;i<100;i++)s.tick();
+ assert(!s.get(first.id)&&s.cargo.includes(first)&&first.cargoPose.y>first.cargoPose.r,"cargo physically enters and falls");
+ const original=first.members[0].id;
+ for(let i=0;i<7;i++){const p=s.spawn(180+(i%3-1)*25,35,["Fe","Cu","C"][i%3]);s.fling(p.id,0,80);for(let n=0;n<100;n++)s.tick();assert(s.cargo.includes(p),"cargo delivery "+i);}
+ assert(!s.cargoBin().open&&s.cargo.filter(Boolean).length===8&&s.stats.merges===0,"capacity preserved, no cargo crafting");
+ assert(s.cargo.every(p=>p.cargoPose.x>=p.cargoPose.r&&p.cargoPose.x<=b.width-p.cargoPose.r&&p.cargoPose.y>=p.cargoPose.r&&p.cargoPose.y<=b.height-p.cargoPose.r),"cargo bounded");
+ const rejected=s.spawn(180,35,"Cu");s.fling(rejected.id,0,80);for(let i=0;i<20;i++)s.tick();assert(s.get(rejected.id),"full cargo rebounds");
+ const snap=s.snapshot();snap.cargo[0].cargoPose.x=-999;assert(first.cargoPose.x>=0,"detached cargo pose");
+ assert(s.route(first.id,"field").ok&&s.get(first.id)===first&&first.members[0].id===original&&!first.cargoPose,"retrieval preserves identity");
+ const q=make(),partial=q.spawn(180,35,"Fe",1,2),miss=q.spawn(60,35,"Fe");q.fling(partial.id,0,80);q.fling(miss.id,0,80);for(let i=0;i<30;i++)q.tick();
+ assert(q.get(partial.id)&&q.get(miss.id)&&q.cargo.every(p=>!p),"partial and wall miss retained");
+ const a=make(),c=make();for(const game of [a,c]){for(let i=0;i<4;i++){const p=game.spawn(180,30,"Fe");game.fling(p.id,0,60);for(let k=0;k<100;k++)game.tick();}}assert(JSON.stringify(a.snapshot())===JSON.stringify(c.snapshot()),"cargo deterministic");
+ }
+
  // Side chutes in the oblique experiment use physical admission, not drag routing.
  {
  const make=()=>createSession({mode:"fling",config:{centerDrop:true,recipeMode:"direct",initialCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000,quotaCount:0}});
