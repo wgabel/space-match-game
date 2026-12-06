@@ -100,8 +100,9 @@ function spriteSource(image){
  const source=c.getImageData(0,0,surface.width,surface.height);
  spriteSources.set(image,source);return source;
 }
-function drawRasterSprite(ctx,image,x,y,w,h){
- const result=rasterizeSprite(spriteSource(image),ctx.getTransform(),x,y,w,h);
+function drawRasterSprite(ctx,image,x,y,w,h){drawRasterSource(ctx,spriteSource(image),x,y,w,h);}
+function drawRasterSource(ctx,source,x,y,w,h){
+ const result=rasterizeSprite(source,ctx.getTransform(),x,y,w,h);
  if(!result)return;
  if(!spriteScratch){const surface=document.createElement('canvas');surface.width=64;surface.height=64;spriteScratch={surface,context:surface.getContext('2d')};}
  const {surface,context}=spriteScratch;
@@ -124,9 +125,50 @@ function drawPixelPart(ctx,part,poly,r,dx,dy){
  drawRasterSprite(ctx,image,Math.round((left+right)*r/2-sw/2+dx),Math.round((top+bottom)*r/2-sh/2+dy),sw,sh);
  return true;
 }
+// Hand-authored 16x16 pixel silhouette, faceted stone and material glints.
+const roughRockRows=[
+ "................",
+ ".....22222......",
+ "...223333322....",
+ "..23344433332...",
+ ".2334444333332..",
+ ".23444433332221.",
+ ".23444333222221.",
+ ".233333332222221",
+ ".233333322222221",
+ ".233332222222221",
+ ".22233222222221.",
+ ".2222222222211..",
+ "..12222222211...",
+ "...112221111....",
+ ".....1111.......",
+ "................"
+];
+const roughRockSources=new Map();
+function roughRockSource(family,cracked){
+ const key=family+":"+cracked;if(roughRockSources.has(key))return roughRockSources.get(key);
+ const palette=[[0,0,0],[44,38,39],[89,76,71],[125,110,96],[164,146,124]];
+ const glint=family==="Fe"?[176,208,225]:family==="Cu"?[222,132,65]:[51,59,73];
+ const glintDark=family==="C"?[28,33,42]:glint.map(v=>Math.round(v*.65));
+ const pixels=new Uint8ClampedArray(16*16*4);
+ const set=(x,y,c)=>{const i=(y*16+x)*4;pixels.set([...c,255],i);};
+ for(let y=0;y<16;y++)for(let x=0;x<16;x++){const n=Number(roughRockRows[y][x]);if(n)set(x,y,palette[n]);}
+ for(const [x,y] of [[5,5],[6,5],[5,6],[10,9],[11,9],[10,10]])set(x,y,glintDark);
+ set(5,5,glint);set(10,9,glint);
+ if(cracked){
+  for(const [x,y] of [[8,2],[8,3],[7,4],[7,5],[8,6],[9,7],[9,8],[8,9],[7,10],[7,11],[6,12],[6,13],[10,8],[11,7],[12,7],[13,6],[14,6]])set(x,y,[24,22,25]);
+  for(const [x,y] of [[9,3],[8,4],[8,5],[9,6],[10,7],[10,8],[9,9],[8,10],[8,11],[7,12]])set(x,y,glint);
+ }
+ const source={width:16,height:16,data:pixels};roughRockSources.set(key,source);return source;
+}
 function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMotion=false,visualOnly=false}={}){
  const pieces=rockPieces(item),partial=item.units===2,parts=item.parts??pieces.map(()=>item);
  ctx.save();ctx.translate(x,y);
+ if(item.family==='Rock'){
+  const size=Math.round(r*2),offset=-Math.floor(size/2);
+  drawRasterSource(ctx,roughRockSource(item.contents?.[0]??'Fe',item.hitsRemaining===1),offset,offset,size,size);
+  ctx.restore();return;
+ }
  if(partial){
   const envelope=convexEnvelope(pieces);
   if(Number.isFinite(item.stability))drawProgressPerimeter(ctx,envelope,r,item.stability);
@@ -155,7 +197,7 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
  }
  if(visualOnly&&item.tier>2){for(let i=0;i<Math.min(4,item.tier);i++){ctx.fillStyle='#e4c782';ctx.fillRect((i-(item.tier-1)/2)*4,r-2,3,3);}}
  if(hint){
-  const good=hint==='partial'||hint==='complete',hx=r*.88,hy=-r*.88;
+  const good=hint==='partial'||hint==='complete'||hint==='strike',hx=r*.88,hy=-r*.88;
   ctx.beginPath();ctx.arc(hx,hy,6,0,Math.PI*2);ctx.fillStyle='#192128';ctx.fill();
   ctx.strokeStyle=good?'#9fe9d4':'#e6ae78';ctx.lineWidth=1.5;ctx.stroke();
   ctx.beginPath();
@@ -242,16 +284,29 @@ function drawGroundShadow(ctx,x,y,r,height,k){
  ctx.beginPath();ctx.ellipse(x,y,r*.92,r*k*.55,0,0,Math.PI*2);ctx.fill();ctx.restore();
 }
 function createPresentationEffects({reducedMotion=false}={}){
- let effects=[];
+ let effects=[],particles=[];
+ const particleStyles={impact:{count:7,duration:260,colors:['#c6c2b6','#f5e1bb','#777d87']},joined:{count:9,duration:320,colors:['#9fe9d4','#e9fff0','#74bba8']},merged:{count:15,duration:430,colors:['#9fe9d4','#f8e6a8','#ffffff']},rockCracked:{count:7,duration:290,colors:['#ad947d','#d5b99b','#685b52']},rockBroken:{count:18,duration:480,colors:['#ad947d','#e3c9ac','#78665c']}};
  return {
-  reset(){effects=[];},
+  reset(){effects=[];particles=[];},
   observe(event,now,top,k=1){
    const key=event.type==='failedContact'?(event.scattered?'scatter':'bounce'):event.type;
    const style=effectStyles[key],point=event.item??event;
    if(style&&Number.isFinite(point.x)&&Number.isFinite(point.y))effects.push({style,x:point.x,y:point.y*k+top,k,at:now});
+   const burst=particleStyles[event.type];
+   if(!burst||!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
+   const count=reducedMotion?3:burst.count;
+   for(let i=0;i<count;i++){
+    const angle=i*2.399963+(point.x+point.y)*.07,speed=36+(i%5)*15;
+    particles.push({x:point.x,y:point.y*k+top,at:now,duration:burst.duration,
+     vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed*k,lift:14+(i%4)*8,
+     size:1+i%3,color:burst.colors[i%burst.colors.length]});
+   }
+   if(particles.length>240)particles.splice(0,particles.length-240);
   },
   draw(ctx,now){
    effects=effects.filter(e=>now-e.at<e.style.duration);
+   particles=particles.filter(p=>now-p.at<p.duration);
+   ctx.save();for(const p of particles){const age=Math.max(0,now-p.at)/1000,f=age*1000/p.duration;if(f>.8&&Math.floor(f*20)%2===0)continue;const x=reducedMotion?p.x:p.x+p.vx*age,y=reducedMotion?p.y:p.y+p.vy*age-p.lift*4*f*(1-f);ctx.fillStyle=p.color;ctx.fillRect(Math.round(x),Math.round(y),p.size,p.size);}ctx.restore();
    for(const e of effects){
     const f=Math.max(0,(now-e.at)/e.style.duration),distance=reducedMotion?18:12+f*26;
     ctx.save();ctx.globalAlpha=1-f;ctx.strokeStyle=e.style.color;ctx.lineWidth=1.6;
