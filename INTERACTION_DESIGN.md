@@ -121,3 +121,5 @@ P18: visually distinguish named ore deposits through matrix colors and mineral i
 Use [ITEM_REFERENCE.md](ITEM_REFERENCE.md#8-graphics-agent-contract) when redesigning any item artwork, icons, states or alternate renderer. Preserve family/stage recognizability, matching collider/pivot and text-free gameplay.
 
 P19: the top ore icon, exact pixel-number counter and proportional bar show remaining deposits outside the field, left of the cargo hatch. Arrow indicates normal intake, amber pause bars indicate temporary blockage, grey stop indicates exhausted/stopped intake. No text overlays; retain central timing arc and existing field interactions.
+
+P20: when the central ring has no valid sampled landing position, its outline pulses red and the supply counter shows amber pause. Reduced motion uses a steady red outline. Clear the center to allow the next scheduled arrival; empty space elsewhere does not count.

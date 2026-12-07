@@ -75,3 +75,7 @@ See the [item reference and graphics-agent contract](../ITEM_REFERENCE.md) for n
 ### P19 — remaining ore supply
 
 Oblique Fling shows an exact remaining-deposit counter and bar at top left. Arrow: normal intake; amber pause: field full or placement blocked; grey stop and zero: no more deposits. Training/Standard/Busy have 24/40/80 scheduled deposits in addition to starting rocks. Failed attempts never reduce the counter. Exhaustion does not immediately end the run. Comparison modes remain unlimited.
+
+### P20 — center intake capacity
+
+The Oblique Fling count cap is removed. New deposits land only within the marked center ring when their collider fits. A blocked center pulses red; clear space there and the intake retries at the normal interval. Supply is not spent on failed drops. Starting counts may be limited by central placement; scheduled budgets are unchanged.

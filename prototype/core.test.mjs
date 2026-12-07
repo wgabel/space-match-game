@@ -1,6 +1,26 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // Physical capacity in the visible center only; no count limit or edge fallback.
+ {
+ const make=(config={})=>createSession({mode:"fling",level:1,seed:42,config:{width:560,centerDrop:true,roughIntake:true,physicalCapacity:true,finiteIntake:true,initialCount:0,recipeMode:"direct",...config}});
+ const s=make(),cx=s.cfg.width/2,cy=s.cfg.height/2;
+ // Fill more than the old Training count away from the intake.
+ for(let i=0;i<12;i++)s.spawn(25+(i%6)*45,30+Math.floor(i/6)*45,"Fe");
+ assert(s.items.length>8&&s.dropOre("Cu"),"count limit removed");
+ const arriving=s.items.at(-1);assert(Math.hypot(arriving.x-cx,arriving.y-cy)<=42+1e-8,"central landing only");
+ assert(s.snapshot().intake.capacity===null,"no count cap");
+ // Block just the marked region while leaving most of the field empty.
+ const jam=make({dropBudget:2,spawnEvery:1});
+ for(let y=cy-42;y<=cy+42;y+=28)for(let x=cx-42;x<=cx+42;x+=28)jam.spawn(x,y,"Rock");
+ const count=jam.items.length,events=[];jam.subscribe(e=>events.push(e.type));
+ jam.time=jam.nextSpawn;jam.advanceIntake();
+ assert(jam.items.length===count&&jam.snapshot().intake.state==="blocked"&&jam.snapshot().intake.dropsLeft===2&&events.includes("intakeBlocked"),"central jam despite empty edges, supply preserved");
+ jam.items=[];jam.time=jam.nextSpawn;jam.advanceIntake();assert(jam.items.length===1&&jam.snapshot().intake.state==="ready"&&jam.snapshot().intake.dropsLeft===1,"resume when center cleared");
+ const dense=make();let drops=0;while(drops<50&&dense.dropOre("Fe"))drops++;
+ assert(drops>0&&drops<50&&dense.items.every(p=>Math.hypot(p.x-cx,p.y-cy)<=42+1e-8),"no distant fallback");
+ for(let i=0;i<dense.items.length;i++)for(let j=i+1;j<dense.items.length;j++)assert(!rockContact(dense.items[i],dense.items[j]),"central arrivals no overlap");
+ }
  // Finite supply counts successful scheduled arrivals only; setup and
  // failed placement attempts never spend the budget.
  {
