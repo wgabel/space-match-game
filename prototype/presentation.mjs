@@ -330,7 +330,7 @@ function drawGroundShadow(ctx,x,y,r,height,k){
 }
 function createPresentationEffects({reducedMotion=false}={}){
  let effects=[],particles=[];
- const particleStyles={impact:{count:7,duration:260,colors:['#c6c2b6','#f5e1bb','#777d87']},joined:{count:9,duration:320,colors:['#9fe9d4','#e9fff0','#74bba8']},merged:{count:15,duration:430,colors:['#9fe9d4','#f8e6a8','#ffffff']},rockCracked:{count:7,duration:290,colors:['#ad947d','#d5b99b','#685b52']},rockBroken:{count:18,duration:480,colors:['#ad947d','#e3c9ac','#78665c']}};
+ const particleStyles={floorImpact:{count:3,duration:150,colors:['#d4c2a2','#f8db94','#929aa2']},impact:{count:7,duration:260,colors:['#c6c2b6','#f5e1bb','#777d87']},joined:{count:9,duration:320,colors:['#9fe9d4','#e9fff0','#74bba8']},merged:{count:15,duration:430,colors:['#9fe9d4','#f8e6a8','#ffffff']},rockCracked:{count:7,duration:290,colors:['#ad947d','#d5b99b','#685b52']},rockBroken:{count:18,duration:480,colors:['#ad947d','#e3c9ac','#78665c']}};
  return {
   reset(){effects=[];particles=[];},
   observe(event,now,top,k=1){
@@ -341,10 +341,10 @@ function createPresentationEffects({reducedMotion=false}={}){
    if(!burst||!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
    const count=reducedMotion?3:burst.count;
    for(let i=0;i<count;i++){
-    const angle=i*2.399963+(point.x+point.y)*.07,speed=36+(i%5)*15;
+    const floor=event.type==='floorImpact',angle=i*2.399963+(point.x+point.y)*.07,speed=floor?18+i*6:36+(i%5)*15;
     particles.push({x:point.x,y:point.y*k+top,at:now,duration:burst.duration,
-     vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed*k,lift:14+(i%4)*8,
-     size:1+i%3,color:burst.colors[i%burst.colors.length]});
+     vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed*k,lift:floor?3+i*2:14+(i%4)*8,
+     size:floor?1:1+i%3,color:burst.colors[i%burst.colors.length]});
    }
    if(particles.length>240)particles.splice(0,particles.length-240);
   },
