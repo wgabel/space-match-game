@@ -123,3 +123,5 @@ Use [ITEM_REFERENCE.md](ITEM_REFERENCE.md#8-graphics-agent-contract) when redesi
 P19: the top ore icon, exact pixel-number counter and proportional bar show remaining deposits outside the field, left of the cargo hatch. Arrow indicates normal intake, amber pause bars indicate temporary blockage, grey stop indicates exhausted/stopped intake. No text overlays; retain central timing arc and existing field interactions.
 
 P20: when the central ring has no valid sampled landing position, its outline pulses red and the supply counter shows amber pause. Reduced motion uses a steady red outline. Clear the center to allow the next scheduled arrival; empty space elsewhere does not count.
+
+P22: the three reserve slots move to a horizontal dock in the top-right header, separated from repair and hull feedback. Existing tap/drag routing and reserve retrieval still use the same zone rectangles as drawing. No gameplay or gesture policy changes; visual acceptance pending.
