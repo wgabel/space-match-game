@@ -18,4 +18,23 @@ function tileConceptRail(ctx,x,y,w,h){
  const length=h*5;for(let left=x;left<x+w;left+=length)drawConceptUi(ctx,'rail',left,y,length,h);
  ctx.restore();return true;
 }
-export {conceptUiReady,drawConceptUi,tileConceptRail,conceptUiRects,conceptUiPng};
+// Three horizontal slices: preserve the bevels, resize only the interior.
+function drawConceptPanel(ctx,key,x,y,w,h,corner){
+ if(!conceptUiReady()||!conceptUiRects[key]||w<=0||h<=0)return false;
+ const [sx,sy,sw,sh]=conceptUiRects[key],edge=Math.min(Math.round(corner*h/sh),Math.floor(w/2));
+ const dw=Math.round(w),dh=Math.round(h),dx=Math.round(x),dy=Math.round(y);
+ if(edge<1||dw<=2*edge)return drawConceptUi(ctx,key,x,y,w,h);
+ ctx.imageSmoothingEnabled=false;
+ for(const [a,b,c,d] of [[0,corner,0,edge],[corner,sw-2*corner,edge,dw-2*edge],[sw-corner,corner,dw-edge,edge]])ctx.drawImage(conceptUiImage,sx+a,sy,b,sh,dx+c,dy,d,dh);
+ return true;
+}
+function styleConceptControl(element,key){
+ if(!element?.style||!conceptUiRects[key])return;
+ const apply=()=>{
+  if(!conceptUiReady())return;
+  const [x,y,w,h]=conceptUiRects[key];
+  Object.assign(element.style,{width:'36px',height:'36px',padding:'0',border:'0',borderRadius:'3px',backgroundImage:'url(data:image/png;base64,'+conceptUiPng+')',backgroundSize:(192/w*100)+'% '+(96/h*100)+'%',backgroundPosition:(x/(192-w)*100)+'% '+(y/(96-h)*100)+'%',backgroundRepeat:'no-repeat',color:'transparent',listStyle:'none'});
+ };
+ if(conceptUiReady())apply();else conceptUiImage?.addEventListener?.('load',apply,{once:true});
+}
+export {conceptUiReady,drawConceptUi,tileConceptRail,drawConceptPanel,styleConceptControl,conceptUiRects,conceptUiPng};
