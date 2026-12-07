@@ -2,6 +2,25 @@
 import {createLegacyCatalog} from './legacy-catalog.mjs';
 export const CFG={"recipeMode":"legacy","width":360,"height":392,"intakeHeight":56,"dropAnimation":0.35,"chuteWidth":64,"quotaFamily":"Fe","quotaTier":1,"quotaCount":3,"quotaWrongLimit":3,"quotaWrongFine":3,"quotaMissingFine":5,"radius":14,"drift":11,"spawnEvery":1.5,"initialCount":9,"maxFieldItems":22,"flingMaxSpeed":520,"flingStrength":6,"massDependentLaunch":true,"partialLifetime":0,"expiryScatterSpeed":55,"flingDamping":1.2,"shotMinSpeed":25,"minPull":8,"lineDamping":2.3,"motionSubsteps":2,"materialMass":{"Fe":1.3,"Cu":1,"C":0.7,"Fuel":1},"tierMassScale":[1,1.2,1.4,1.6],"mergeRetention":0.5,"completedMergeRetention":0.2,"completedMergeMaxSpeed":45,"restitution":0.3,"scatterRetention":0.7,"energyMax":100,"energyDrain":0.8,"capacity":8,"reserveCapacity":3,"attackMin":25,"attackMax":45,"hullDrain":1.6,"prices":[2,9,40,180],"fuel":[5,20,80,300],"dt":0.016666666666666666};
 // Profiles tune the same simulation; they are not separate game implementations.
+// Provisional metal-floor motion parameters in logical units and seconds.
+// Profiles affect movement only; catalog masses, identities and recipes stay unchanged.
+const SURFACE_PROFILES=Object.freeze({
+ ore:Object.freeze({hop:1.05,retention:.77,friction:125,contact:.055}),
+ crystal:Object.freeze({hop:.8,retention:.72,friction:145,contact:.06}),
+ plate:Object.freeze({hop:.28,retention:.88,friction:100,contact:.065}),
+ cell:Object.freeze({hop:.45,retention:.9,friction:75,contact:.045}),
+ compound:Object.freeze({hop:.75,retention:.72,friction:155,contact:.065})
+});
+function surfaceProfile(p){
+ if(p.units>1)return SURFACE_PROFILES.compound;
+ if(p.family==='Fuel')return SURFACE_PROFILES.cell;
+ if(p.family==='Steel'||(p.tier>=2&&['Fe','Cu'].includes(p.family)))return SURFACE_PROFILES.plate;
+ if(p.family==='C')return SURFACE_PROFILES.crystal;
+ return SURFACE_PROFILES.ore;
+}
+function clearSurfaceMotion(p){
+ delete p.surfaceHeight;delete p.surfaceHopAge;delete p.surfaceHopDuration;delete p.surfaceHopPeak;delete p.surfaceContact;
+}
 const LEVELS=Object.freeze({
  1:Object.freeze({name:"Training",finiteDropBudget:24,initialCount:3,maxFieldItems:8,spawnEvery:5,attackMin:80,attackMax:110,energyDrain:.35}),
  2:Object.freeze({name:"Standard",finiteDropBudget:40,initialCount:6,maxFieldItems:14,spawnEvery:3,attackMin:45,attackMax:65,energyDrain:.55}),
@@ -81,7 +100,7 @@ class LinePolicy {canMerge(items,all){const ids=new Set(items.map(x=>x.id));retu
 // Gravity-only tuning: keep older interaction experiments unchanged.
 const GRAVITY_CFG=Object.freeze({radius:7,initialCount:54,maxFieldItems:60,gravityRadius:60,gravitySlots:2,gravityCapacity:9,gravityDuration:.8,gravityRecharge:1.5});
 class Session {
- constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling","gravity"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...(mode==="gravity"?{...GRAVITY_CFG,recipeMode:"direct",spawnEvery:[.65,.4,.25][Number(level)-1]}:{}),dropBudget:config.finiteIntake?LEVELS[level].finiteDropBudget:null,centerIntakeRadius:42,...config};if(this.cfg.dropBudget!==null&&(!Number.isSafeInteger(this.cfg.dropBudget)||this.cfg.dropBudget<0))throw Error("Invalid drop budget");if(mode==="gravity"){this.cfg.recipeMode="direct";for(const k of ["gravitySlots","gravityCapacity"])if(!Number.isInteger(this.cfg[k])||this.cfg[k]<1||this.cfg[k]>60)throw Error("Invalid "+k);for(const k of ["gravityRadius","gravityDuration","gravityRecharge"])if(!Number.isFinite(this.cfg[k])||this.cfg[k]<=0)throw Error("Invalid "+k);}if(!["legacy","mixed","direct","salvage"].includes(this.cfg.recipeMode))throw Error("Invalid recipe mode");if(this.cfg.recipeMode==="salvage"&&mode!=="fling")throw Error("Salvage requires fling mode");if(this.cfg.centerDrop){if(mode!=="fling")throw Error("Center drop requires fling");this.cfg.drift=0;}if(this.cfg.roughIntake&&!this.cfg.centerDrop)throw Error("Rough intake requires center drop");if(this.cfg.physicalCapacity&&!this.cfg.centerDrop)throw Error("Physical capacity requires center drop");if(this.cfg.physicalCapacity&&(!Number.isFinite(this.cfg.centerIntakeRadius)||this.cfg.centerIntakeRadius<=0))throw Error("Invalid center intake radius");this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.seed=seed;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.linePolicy=new LinePolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.intakePlacementBlocked=false;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};this.gravityPoints=[];this.gravityReady=Array(mode==="gravity"?this.cfg.gravitySlots:0).fill(0);this.nextGravityId=1;this.gravityStats={placed:0,batches:0,captured:0,recipes:0,bestBatch:0,blocked:0};this.metrics={drops:0,blockedDrops:0,blockedMerges:0,processorFuel:0,energyRestored:0,energyWasted:0,reactorInputs:{},recipeOutputs:{},peakBodies:this.cfg.initialCount,peakCargo:0,attacks:0};for(let i=0;i<this.cfg.initialCount;i++){if(mode==="gravity"){const cols=9,rows=Math.ceil(this.cfg.initialCount/cols);this.spawn(20+(i%cols)*(this.cfg.width-40)/(cols-1),65+Math.floor(i/cols)*Math.min(42,(this.cfg.height-90)/Math.max(1,rows-1)));}else if(this.cfg.centerDrop)this.dropOre(["Fe","Cu","C"][i%3]);else this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}if(this.cfg.recipeMode==="salvage"&&this.cfg.initialCount>0){this.spawn(180,275,"Engine");this.spawn(70,270,"Fe",2);this.spawn(290,270,"Cu",2);this.metrics.peakBodies=this.items.length;}}
+ constructor({seed=42,mode="line",level=1,config={}}={}){if(!["line","fling","gravity"].includes(mode))throw Error("Invalid mode");if(!Object.hasOwn(LEVELS,level))throw Error("Invalid level");this.cfg={...CFG,...LEVELS[level],...(mode==="gravity"?{...GRAVITY_CFG,recipeMode:"direct",spawnEvery:[.65,.4,.25][Number(level)-1]}:{}),dropBudget:config.finiteIntake?LEVELS[level].finiteDropBudget:null,centerIntakeRadius:42,...config};if(this.cfg.dropBudget!==null&&(!Number.isSafeInteger(this.cfg.dropBudget)||this.cfg.dropBudget<0))throw Error("Invalid drop budget");if(mode==="gravity"){this.cfg.recipeMode="direct";for(const k of ["gravitySlots","gravityCapacity"])if(!Number.isInteger(this.cfg[k])||this.cfg[k]<1||this.cfg[k]>60)throw Error("Invalid "+k);for(const k of ["gravityRadius","gravityDuration","gravityRecharge"])if(!Number.isFinite(this.cfg[k])||this.cfg[k]<=0)throw Error("Invalid "+k);}if(!["legacy","mixed","direct","salvage"].includes(this.cfg.recipeMode))throw Error("Invalid recipe mode");if(this.cfg.recipeMode==="salvage"&&mode!=="fling")throw Error("Salvage requires fling mode");if(this.cfg.centerDrop){if(mode!=="fling")throw Error("Center drop requires fling");this.cfg.drift=0;}if(this.cfg.surfaceMotion===undefined)this.cfg.surfaceMotion="sliding";if(!["sliding","rugged"].includes(this.cfg.surfaceMotion)||(this.cfg.surfaceMotion==="rugged"&&!this.cfg.centerDrop))throw Error("Invalid surface motion");if(this.cfg.roughIntake&&!this.cfg.centerDrop)throw Error("Rough intake requires center drop");if(this.cfg.physicalCapacity&&!this.cfg.centerDrop)throw Error("Physical capacity requires center drop");if(this.cfg.physicalCapacity&&(!Number.isFinite(this.cfg.centerIntakeRadius)||this.cfg.centerIntakeRadius<=0))throw Error("Invalid center intake radius");this.catalog=createLegacyCatalog(this.cfg);if(!Number.isFinite(this.cfg.partialLifetime)||this.cfg.partialLifetime<0)throw Error("Invalid partial lifetime");this.level=Number(level);this.mode=mode;this.seed=seed;this.rng=new Random(seed);this.hazardRng=new Random(seed^0x9e3779b9);this.linePolicy=new LinePolicy();this.items=[];this.cargo=Array(this.cfg.capacity).fill(null);this.reserve=Array(this.cfg.reserveCapacity).fill(null);this.energy=this.cfg.energyMax;this.hull=100;this.breach=0;this.time=0;this.tickIndex=0;this.nextSpawn=this.cfg.spawnEvery;this.intakePlacementBlocked=false;this.nextAttack=this.attackDelay();this.nextId=1;this.nextMemberId=1;this.status="running";this.payout=0;this.grossSale=0;this.penalty=0;this.quota={family:this.cfg.quotaFamily,tier:this.cfg.quotaTier,required:this.cfg.quotaCount,delivered:0,wrong:0,wrongLimit:this.cfg.quotaWrongLimit};this.reason="";this.listeners=new Set();this.processor=null;this.stats={merges:0,flings:0,nudges:0,repairs:0,expired:0,destroyed:0,failedContacts:0,scattered:0};this.gravityPoints=[];this.gravityReady=Array(mode==="gravity"?this.cfg.gravitySlots:0).fill(0);this.nextGravityId=1;this.gravityStats={placed:0,batches:0,captured:0,recipes:0,bestBatch:0,blocked:0};this.metrics={drops:0,blockedDrops:0,blockedMerges:0,processorFuel:0,energyRestored:0,energyWasted:0,reactorInputs:{},recipeOutputs:{},peakBodies:this.cfg.initialCount,peakCargo:0,attacks:0};for(let i=0;i<this.cfg.initialCount;i++){if(mode==="gravity"){const cols=9,rows=Math.ceil(this.cfg.initialCount/cols);this.spawn(20+(i%cols)*(this.cfg.width-40)/(cols-1),65+Math.floor(i/cols)*Math.min(42,(this.cfg.height-90)/Math.max(1,rows-1)));}else if(this.cfg.centerDrop)this.dropOre(["Fe","Cu","C"][i%3]);else this.spawn(55+(i%3)*120,45+Math.floor(i/3)*85,["Fe","Cu","C"][(i+Math.floor(i/3))%3]);}if(this.cfg.recipeMode==="salvage"&&this.cfg.initialCount>0){this.spawn(180,275,"Engine");this.spawn(70,270,"Fe",2);this.spawn(290,270,"Cu",2);this.metrics.peakBodies=this.items.length;}}
  subscribe(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  emit(type,data={}){for(const fn of this.listeners)fn({type,...data});}
  attackDelay(){return this.cfg.attackMin+this.hazardRng.next()*(this.cfg.attackMax-this.cfg.attackMin);}
@@ -300,7 +319,7 @@ class Session {
    const placed=this.openPlacement(this.bodyForm(members),position,others,angle);
    if(!placed)return false;
    this.items=this.items.filter(a=>a.id!==other.id);
-   Object.assign(carrier,placed,velocity,{members:Object.freeze(members)});
+   Object.assign(carrier,placed,velocity,{members:Object.freeze(members)});clearSurfaceMotion(carrier);
    if(this.cfg.partialLifetime>0){
     carrier.createdAtTick=this.tickIndex;
     carrier.expiresAtTick=this.tickIndex+Math.ceil(this.cfg.partialLifetime/this.cfg.dt);
@@ -354,10 +373,10 @@ class Session {
  }
  fling(id,dx,dy){
   const shot=this.shotPreview(id,dx,dy);if(!shot)return this.result(false,"Pull farther or select an available item");
-  const p=this.get(id);p.vx=shot.vx;p.vy=shot.vy;p.shotActive=true;this.stats.flings++;return this.result(true);
+  const p=this.get(id);if(this.cfg.surfaceMotion==="rugged"){clearSurfaceMotion(p);delete p.droppedAt;}p.vx=shot.vx;p.vy=shot.vy;p.shotActive=true;this.stats.flings++;return this.result(true);
  }
  locate(id){const p=this.get(id);if(p)return {p,source:this.items,index:this.items.indexOf(p),field:true};for(const source of [this.cargo,this.reserve]){const index=source.findIndex(p=>p?.id===id);if(index>=0)return {p:source[index],source,index,field:false};}return null;}
- remove(loc){if(loc.field)loc.source.splice(loc.index,1);else loc.source[loc.index]=null;delete loc.p.cargoPose;}
+ remove(loc){if(loc.field)loc.source.splice(loc.index,1);else loc.source[loc.index]=null;delete loc.p.cargoPose;clearSurfaceMotion(loc.p);}
  route(id,target,index){const loc=this.locate(id);if(this.status!=="running"||!loc)return this.result(false,"Item unavailable");const p=loc.p;if(this.cfg.centerDrop&&target==="cargo")return this.result(false,"Fling into the top cargo chute");if(p.gravityPoint!==undefined)return this.result(false,"Item is being gathered");if(p.units>1)return this.result(false,"Complete the 2/3 merge first");const def=this.definitionFor(p);const dest=target==="cargo"?this.cargo:target==="reserve"?this.reserve:null;let slot=index;if(dest){if(!def.routes.includes(target))return this.result(false,"Incompatible destination");if(slot===undefined)slot=dest.findIndex(x=>!x);if(!Number.isInteger(slot)||slot<0||slot>=dest.length)return this.result(false,"Storage full");if(loc.source===dest&&loc.index===slot)return this.result(false,"Already stored");if(dest[slot]){if(target!=="cargo")return this.result(false,"Slot occupied");const old=dest[slot];this.remove(loc);this.returnToField(old);dest[slot]=p;}else{this.remove(loc);dest[slot]=p;}}
  else if(target==="reactor"||target==="repair"){
   if(this.cfg.centerDrop)return this.result(false,"Fling into the side chute");
@@ -660,11 +679,48 @@ class Session {
   this.gravityStats.batches++;this.gravityStats.recipes+=plan.completed.length;this.gravityStats.bestBatch=Math.max(this.gravityStats.bestBatch,plan.completed.length);
   this.emit("gravityBurst",{x:point.x,y:point.y,count:plan.completed.length,captured:captured.length});return true;
  }
+ // Height is a kinematic presentation cue on the authoritative 2D board.
+ // Floor contact dissipates planar energy; height never bypasses a collision.
+ advanceSurface(p,dt){
+  const profile=surfaceProfile(p),speed=Math.hypot(p.vx,p.vy);
+  const slow=(amount)=>{
+   const v=Math.hypot(p.vx,p.vy),next=Math.max(0,v-amount);
+   if(v>0){p.vx*=next/v;p.vy*=next/v;}
+   if(next<9){p.vx=0;p.vy=0;p.shotActive=false;}
+  };
+  if(p.surfaceHopDuration>0){
+   const age=Math.min(p.surfaceHopDuration,p.surfaceHopAge+dt),t=age/p.surfaceHopDuration;
+   p.surfaceHopAge=age;p.surfaceHeight=p.surfaceHopPeak*4*t*(1-t);
+   const air=Math.exp(-.22*dt);p.vx*=air;p.vy*=air;
+   if(t>=1){
+    const peak=p.surfaceHopPeak;
+    clearSurfaceMotion(p);
+    p.vx*=profile.retention;p.vy*=profile.retention;
+    p.surfaceContact=profile.contact;
+    // Small low-energy landings should not spray particles across the field.
+    if(peak>=2)this.emit("floorImpact",{x:p.x,y:p.y,family:p.family,strength:Math.min(1,peak/12)});
+    if(Math.hypot(p.vx,p.vy)<9){p.vx=0;p.vy=0;p.shotActive=false;}
+   }
+   return;
+  }
+  if(speed<9){p.vx=0;p.vy=0;p.shotActive=false;clearSurfaceMotion(p);return;}
+  if(p.surfaceContact>0){
+   p.surfaceContact=Math.max(0,p.surfaceContact-dt);
+   slow(profile.friction*dt);return;
+  }
+  // Strong shots lift briefly; low-energy objects scrape and settle on the floor.
+  const peak=Math.min(13,Math.max(0,(speed-40)*.027*profile.hop));
+  if(speed>=65&&peak>=2){
+   p.surfaceHopPeak=peak;p.surfaceHopDuration=Math.max(.09,Math.min(.27,Math.sqrt(8*peak/1500)));
+   p.surfaceHopAge=0;p.surfaceHeight=0;return;
+  }
+  slow(profile.friction*dt);
+ }
  move(dt){
   const decay=Math.exp(-(this.mode==="fling"?this.cfg.flingDamping:this.cfg.lineDamping)*dt);
   for(const p of [...this.items]){
    if(p.gravityPoint!==undefined)continue;
-   p.x+=p.vx*dt;p.y+=(p.vy+this.cfg.drift)*dt;p.vx*=decay;p.vy*=decay;
+   p.x+=p.vx*dt;p.y+=(p.vy+this.cfg.drift)*dt;if(this.cfg.surfaceMotion==="rugged")this.advanceSurface(p,dt);else{p.vx*=decay;p.vy*=decay;}
    if(p.shotActive&&Math.hypot(p.vx,p.vy)<this.cfg.shotMinSpeed)p.shotActive=false;
    if(this.cfg.centerDrop&&(this.resolveSide(p)||this.resolveCargo(p)))continue;
    if(p.x<p.r||p.x>this.cfg.width-p.r){p.x=Math.max(p.r,Math.min(this.cfg.width-p.r,p.x));p.vx*=-.5;p.shotActive=false;}
