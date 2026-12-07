@@ -709,7 +709,7 @@ class Session {
    slow(profile.friction*dt);return;
   }
   // Strong shots lift briefly; low-energy objects scrape and settle on the floor.
-  const peak=Math.min(13,Math.max(0,(speed-40)*.037*profile.hop));
+  const peak=Math.min(13,Math.max(0,(speed-40)*.027*profile.hop));
   if(speed>=65&&peak>=2){
    p.surfaceHopPeak=peak;p.surfaceHopDuration=Math.max(.09,Math.min(.27,Math.sqrt(8*peak/1500)));
    p.surfaceHopAge=0;p.surfaceHeight=0;return;
