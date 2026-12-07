@@ -1,5 +1,6 @@
 // Canvas presentation only: no authoritative game mutations or timers.
 import {rockPieces} from './core.mjs';
+import {conceptSpriteSource} from './concept-sprites.mjs';
 const mineralStyles=Object.freeze({
  Fe:{fill:'#b7c8d6',edge:'#536f85',label:'#14222e',motif:'plates'},
  Cu:{fill:'#c98450',edge:'#f0b37c',label:'#28170e',motif:'veins'},
@@ -128,15 +129,16 @@ function drawRasterSource(ctx,source,x,y,w,h){
  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;
  ctx.drawImage(surface,0,0,result.width,result.height,result.left,result.top,result.width,result.height);ctx.restore();
 }
-function drawPixelPart(ctx,part,poly,r,dx,dy){
- const image=pixelSprites.get(pixelSpriteKey(part));
- if(!image?.complete||!image.naturalWidth||!image.naturalHeight)return false;
+function drawPixelPart(ctx,part,poly,r,dx,dy,concept=false){
+ const extracted=concept?conceptSpriteSource(part):null,image=pixelSprites.get(pixelSpriteKey(part));
+ if(!extracted&&(!image?.complete||!image.naturalWidth||!image.naturalHeight))return false;
+ const source=extracted??spriteSource(image);
  const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
- const w=(right-left)*r,h=(bottom-top)*r,scale=Math.min(w/image.naturalWidth,h/image.naturalHeight);
- const sw=Math.max(1,Math.round(image.naturalWidth*scale)),sh=Math.max(1,Math.round(image.naturalHeight*scale));
+ const w=(right-left)*r,h=(bottom-top)*r,scale=Math.min(w/source.width,h/source.height);
+ const sw=Math.max(1,Math.round(source.width*scale)),sh=Math.max(1,Math.round(source.height*scale));
  ctx.imageSmoothingEnabled=false;
- // Rasterize sprite bounds onto the logical pixel grid before magnification.
- drawRasterSprite(ctx,image,Math.round((left+right)*r/2-sw/2+dx),Math.round((top+bottom)*r/2-sh/2+dy),sw,sh);
+ // Keep the collider envelope and pivot; the art is independent of physics.
+ drawRasterSource(ctx,source,Math.round((left+right)*r/2-sw/2+dx),Math.round((top+bottom)*r/2-sh/2+dy),sw,sh);
  return true;
 }
 // Hand-authored 16x16 pixel silhouette, faceted stone and material glints.
@@ -185,8 +187,11 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
  const pieces=rockPieces(item),partial=item.units===2,parts=item.parts??pieces.map(()=>item);
  ctx.save();ctx.translate(x,y);
  if(item.family==='Rock'){
-  const size=Math.round(r*2),offset=-Math.floor(size/2);
-  drawRasterSource(ctx,roughRockSource(item.contents??['Fe'],item.hitsRemaining===1),offset,offset,size,size);
+  const cracked=item.hitsRemaining===1;
+  const source=(visualOnly?conceptSpriteSource(item,cracked):null)??roughRockSource(item.contents??['Fe'],cracked);
+  const size=Math.max(1,Math.round(r*2)),scale=size/Math.max(source.width,source.height);
+  const w=Math.max(1,Math.round(source.width*scale)),h=Math.max(1,Math.round(source.height*scale));
+  drawRasterSource(ctx,source,-Math.floor(w/2),-Math.floor(h/2),w,h);
   ctx.restore();return;
  }
  if(partial){
@@ -200,7 +205,7 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
   // Subpixel cosmetic jiggle; the enclosing contour remains stationary.
   const dx=partial&&!reducedMotion?Math.sin(now*.008+item.id+i*Math.PI)*.65:0;
   const dy=partial&&!reducedMotion?Math.cos(now*.009+item.id+i*Math.PI)*.45:0;
-  if(!drawPixelPart(ctx,parts[i],poly,r,dx,dy)){
+  if(!drawPixelPart(ctx,parts[i],poly,r,dx,dy,visualOnly)){
    allSprites=false;tracePolygon(ctx,poly,r,dx,dy);ctx.fillStyle=style.fill;ctx.fill();
    drawMotif(ctx,poly,r,style,dx,dy);
    tracePolygon(ctx,poly,r,dx,dy);ctx.strokeStyle=style.edge;ctx.lineWidth=1.3;ctx.stroke();
