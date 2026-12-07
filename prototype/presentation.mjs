@@ -116,8 +116,28 @@ function spriteSource(image){
  spriteSources.set(image,source);return source;
 }
 function drawRasterSprite(ctx,image,x,y,w,h){drawRasterSource(ctx,spriteSource(image),x,y,w,h);}
-function drawRasterSource(ctx,source,x,y,w,h){
- const result=rasterizeSprite(source,ctx.getTransform(),x,y,w,h);
+// Stable poses are rasterized relative to their snapped origin once, then
+// translated as a rigid bitmap. Bound the cache even when a caller varies size.
+const stableRasterFrames=new WeakMap();
+function stableRasterFrame(source,m,x,y,w,h){
+ const tx=Math.round(m.e),ty=Math.round(m.f);
+ // Preserve correctness if a caller accidentally requests a fractional origin.
+ if(Math.abs(m.e-tx)>1e-7||Math.abs(m.f-ty)>1e-7)return rasterizeSprite(source,m,x,y,w,h);
+ let frames=stableRasterFrames.get(source);
+ if(!frames){frames=new Map();stableRasterFrames.set(source,frames);}
+ const key=[m.a,m.b,m.c,m.d,x,y,w,h].join(',');
+ let frame=frames.get(key);
+ if(!frame){
+  frame=rasterizeSprite(source,{a:m.a,b:m.b,c:m.c,d:m.d,e:0,f:0},x,y,w,h);
+  if(!frame)return null;
+  if(frames.size>=128)frames.delete(frames.keys().next().value);
+  frames.set(key,frame);
+ }
+ return {...frame,left:frame.left+tx,top:frame.top+ty};
+}
+function drawRasterSource(ctx,source,x,y,w,h,stableFrames=false){
+ const m=ctx.getTransform();
+ const result=stableFrames?stableRasterFrame(source,m,x,y,w,h):rasterizeSprite(source,m,x,y,w,h);
  if(!result)return;
  if(!spriteScratch){const surface=document.createElement('canvas');surface.width=64;surface.height=64;spriteScratch={surface,context:surface.getContext('2d')};}
  const {surface,context}=spriteScratch;
@@ -129,7 +149,7 @@ function drawRasterSource(ctx,source,x,y,w,h){
  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;
  ctx.drawImage(surface,0,0,result.width,result.height,result.left,result.top,result.width,result.height);ctx.restore();
 }
-function drawPixelPart(ctx,part,poly,r,dx,dy,concept=false){
+function drawPixelPart(ctx,part,poly,r,dx,dy,concept=false,stableFrames=false){
  const extracted=concept?conceptSpriteSource(part):null,image=pixelSprites.get(pixelSpriteKey(part));
  if(!extracted&&(!image?.complete||!image.naturalWidth||!image.naturalHeight))return false;
  const source=extracted??spriteSource(image);
@@ -138,7 +158,7 @@ function drawPixelPart(ctx,part,poly,r,dx,dy,concept=false){
  const sw=Math.max(1,Math.round(source.width*scale)),sh=Math.max(1,Math.round(source.height*scale));
  ctx.imageSmoothingEnabled=false;
  // Keep the collider envelope and pivot; the art is independent of physics.
- drawRasterSource(ctx,source,Math.round((left+right)*r/2-sw/2+dx),Math.round((top+bottom)*r/2-sh/2+dy),sw,sh);
+ drawRasterSource(ctx,source,Math.round((left+right)*r/2-sw/2+dx),Math.round((top+bottom)*r/2-sh/2+dy),sw,sh,stableFrames);
  return true;
 }
 // Hand-authored 16x16 pixel silhouette, faceted stone and material glints.
@@ -183,7 +203,7 @@ function roughRockSource(contents,cracked){
  }
  const source={width:16,height:16,data:pixels};roughRockSources.set(key,source);return source;
 }
-function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMotion=false,visualOnly=false}={}){
+function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMotion=false,visualOnly=false,stableFrames=false}={}){
  const pieces=rockPieces(item),partial=item.units===2,parts=item.parts??pieces.map(()=>item);
  ctx.save();ctx.translate(x,y);
  if(item.family==='Rock'){
@@ -191,7 +211,7 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
   const source=(visualOnly?conceptSpriteSource(item,cracked):null)??roughRockSource(item.contents??['Fe'],cracked);
   const size=Math.max(1,Math.round(r*2)),scale=size/Math.max(source.width,source.height);
   const w=Math.max(1,Math.round(source.width*scale)),h=Math.max(1,Math.round(source.height*scale));
-  drawRasterSource(ctx,source,-Math.floor(w/2),-Math.floor(h/2),w,h);
+  drawRasterSource(ctx,source,-Math.floor(w/2),-Math.floor(h/2),w,h,stableFrames);
   ctx.restore();return;
  }
  if(partial){
@@ -205,7 +225,7 @@ function drawMineral(ctx,item,x,y,r=14,{selected=false,hint=null,now=0,reducedMo
   // Subpixel cosmetic jiggle; the enclosing contour remains stationary.
   const dx=partial&&!reducedMotion?Math.sin(now*.008+item.id+i*Math.PI)*.65:0;
   const dy=partial&&!reducedMotion?Math.cos(now*.009+item.id+i*Math.PI)*.45:0;
-  if(!drawPixelPart(ctx,parts[i],poly,r,dx,dy,visualOnly)){
+  if(!drawPixelPart(ctx,parts[i],poly,r,dx,dy,visualOnly,stableFrames)){
    allSprites=false;tracePolygon(ctx,poly,r,dx,dy);ctx.fillStyle=style.fill;ctx.fill();
    drawMotif(ctx,poly,r,style,dx,dy);
    tracePolygon(ctx,poly,r,dx,dy);ctx.strokeStyle=style.edge;ctx.lineWidth=1.3;ctx.stroke();
