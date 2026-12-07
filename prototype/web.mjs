@@ -35,8 +35,8 @@ const fieldOrder=s=>game.cfg.centerDrop?[...s.items].sort((a,b)=>a.y-b.y||a.id-b
 const inside=(p,z)=>p.x>=z.x&&p.x<=z.x+z.w&&p.y>=z.y&&p.y<=z.y+z.h;
 function activeZones(){
  return zones.filter(z=>!(compact()&&['reactor','repair','cargo','processor'].includes(z.target))&&!(z.target==='processor'&&(game?.mode==='gravity'||['direct','salvage'].includes(game?.cfg.recipeMode))))
-  // Reserve stack sits above the repair indicator and left of the hull gauge.
-  .map(z=>!compact()?z:z.target==='reserve'?{...z,x:W+4,y:36+z.index*34,w:30,h:30}:z);
+  // Reserve slots live in the header, away from the physical repair aperture.
+  .map(z=>!compact()?z:z.target==='reserve'?{...z,x:W-112+z.index*34,y:5,w:30,h:23}:z);
 }
 const zoneAt=p=>activeZones().find(z=>inside(p,z));
 // Prefer exact integer magnification in physical pixels, not CSS pixels.
@@ -129,7 +129,7 @@ function catalogGuide(catalog){
  lines.push('','MANUFACTURING',...catalog.recipeGuide.map(r=>describe(r.inputs)+' → '+describe(r.outputs)));
  return lines.join('\n');
 }
-function start(){if(mode.value==='gravity')recipeMode.value='direct';else if(mode.value==='oblique'&&['salvage','mixed'].includes(recipeMode.value))recipeMode.value='direct';else if(recipeMode.value==='salvage')mode.value='fling';game=createSession({mode:mode.value==='oblique'?'fling':mode.value,level:Number(level.value),seed:42,config:{partialLifetime:Number(stability.value),recipeMode:recipeMode.value,centerDrop:mode.value==='oblique',...(mode.value==='oblique'?{width:560,roughIntake:true,finiteIntake:true,physicalCapacity:true}: {})}});W=game.cfg.width;canvas.width=viewWidth();canvas.height=viewHeight();gestures.reset();gestures.selected=null;transfers=[];presentation.reset();obliqueMotion.reset();if(compact())obliqueMotion.sample(game.items,game.time);feedback='';chuteFlash={};acc=0;game.subscribe(e=>{presentation.observe(e,performance.now(),groundTop(),depth());if(compact()){if(e.item&&(e.type==='merged'||e.type==='joined'))obliqueMotion.kick(e.item,game.time,e.type==='merged'?.85:.55);const target=e.type==='quotaDelivered'||e.type==='quotaRejected'||e.type==='quotaWrong'?'quota':e.target;if(target&&['reactor','repair','cargo','quota'].includes(target))chuteFlash[target]={at:performance.now(),bad:e.type==='chuteRejected'||e.type==='quotaRejected'||e.type==='quotaWrong'};}if(e.type==='routed'&&game.cfg.centerDrop&&['reactor','repair','cargo'].includes(e.target))feedback=e.target==='reactor'?'REACTOR REFUELED':e.target==='repair'?'HULL REPAIRED':'CARGO STORED';else if(e.type==='chuteRejected')feedback='CHUTE REJECTED — ITEM RETAINED';else if(e.type==='attack')feedback='PIRATE ATTACK — repair hull';else if(e.type==='rejected')feedback=e.reason;else if(e.type==='gravityBurst')feedback=e.count?e.count+' MERGE'+(e.count===1?'':'S')+'!  ·  '+e.captured+' GATHERED':'NO RECIPE — ITEMS RELEASED';else if(e.type==='merged')feedback='MADE '+e.item.name.toUpperCase();else if(e.type==='mergeBlocked')feedback='NO SPACE — ITEMS RETAINED';else if(e.type==='joined')feedback='2/3 — KEEP GOING';else if(e.type==='partialExpired')feedback='MERGE EXPIRED — ITEMS RELEASED';else if(e.type==='quotaDelivered')feedback=e.delivered===e.required?'QUOTA COMPLETE — CHUTE CLOSED':'QUOTA DELIVERY ACCEPTED';else if(e.type==='quotaRejected'){feedback='QUOTA REJECTED — ITEM RETAINED';}else if(e.type==='quotaWrong')feedback='WRONG SHOT — ITEM RETAINED · FINE';else if(e.type==='failedContact'){feedback=e.scattered?'MERGE BROKEN — ITEMS SCATTERED':'INCOMPATIBLE — BOUNCE';}else return;feedbackUntil=performance.now()+1500;});help.textContent=mode.value==='oblique'?'Break incoming ore deposits with two taps or strong deliberate impacts to extract minerals. Fling Pyronite or Flux cells left into the reactor; fling Ferron right into the repair chute when damaged. Fling complete items up into cargo; drag stored items back to the field. Reserve remains at the side. The processor is removed from this mode.':mode.value==='gravity'?'Tap the field to place gravity points. Drag individual items to cargo, reactor or repair. Two points recharge independently; gather several recipes per burst.':mode.value==='line'?'Draw through 3 compatible ores. Tap to nudge. Drag to machines or cargo.':'Pull back within the field to shoot. Heavier items need a longer pull. Drag to a machine or cargo slot to transfer. Wrong impacts bounce or scatter partial merges.';if(game.mode!=='gravity'&&game.cfg.recipeMode!=='legacy')help.textContent+=' Select a partial for recipe hints.';if(game.cfg.recipeMode==='salvage')help.textContent+=' Hit the damaged engine with a Ferron plate and a Conductor. Sell the restored engine in cargo. The engine cannot be flung.';if(game.mode==='fling'&&game.cfg.partialLifetime>0)help.textContent+=' Partial merges expire after 20s.';help.textContent+=' Only required items pass the quota chute; three wrong active shots into it end the run. Renderer: P21 (extracted concept textures, hard pixel edges). Intake: P20.'+(game.cfg.finiteIntake?' The top ore icon and pixel counter show remaining scheduled deposits; the bar shows the remaining supply. Red center ring and amber pause mean the central intake is blocked, not depleted. Clear the center; there is no fixed field item limit. Empty grey counter means no more ore; you can still process the field.':'')+'\n'+catalogGuide(game.catalog);}
+function start(){if(mode.value==='gravity')recipeMode.value='direct';else if(mode.value==='oblique'&&['salvage','mixed'].includes(recipeMode.value))recipeMode.value='direct';else if(recipeMode.value==='salvage')mode.value='fling';game=createSession({mode:mode.value==='oblique'?'fling':mode.value,level:Number(level.value),seed:42,config:{partialLifetime:Number(stability.value),recipeMode:recipeMode.value,centerDrop:mode.value==='oblique',...(mode.value==='oblique'?{width:560,roughIntake:true,finiteIntake:true,physicalCapacity:true}: {})}});W=game.cfg.width;canvas.width=viewWidth();canvas.height=viewHeight();gestures.reset();gestures.selected=null;transfers=[];presentation.reset();obliqueMotion.reset();if(compact())obliqueMotion.sample(game.items,game.time);feedback='';chuteFlash={};acc=0;game.subscribe(e=>{presentation.observe(e,performance.now(),groundTop(),depth());if(compact()){if(e.item&&(e.type==='merged'||e.type==='joined'))obliqueMotion.kick(e.item,game.time,e.type==='merged'?.85:.55);const target=e.type==='quotaDelivered'||e.type==='quotaRejected'||e.type==='quotaWrong'?'quota':e.target;if(target&&['reactor','repair','cargo','quota'].includes(target))chuteFlash[target]={at:performance.now(),bad:e.type==='chuteRejected'||e.type==='quotaRejected'||e.type==='quotaWrong'};}if(e.type==='routed'&&game.cfg.centerDrop&&['reactor','repair','cargo'].includes(e.target))feedback=e.target==='reactor'?'REACTOR REFUELED':e.target==='repair'?'HULL REPAIRED':'CARGO STORED';else if(e.type==='chuteRejected')feedback='CHUTE REJECTED — ITEM RETAINED';else if(e.type==='attack')feedback='PIRATE ATTACK — repair hull';else if(e.type==='rejected')feedback=e.reason;else if(e.type==='gravityBurst')feedback=e.count?e.count+' MERGE'+(e.count===1?'':'S')+'!  ·  '+e.captured+' GATHERED':'NO RECIPE — ITEMS RELEASED';else if(e.type==='merged')feedback='MADE '+e.item.name.toUpperCase();else if(e.type==='mergeBlocked')feedback='NO SPACE — ITEMS RETAINED';else if(e.type==='joined')feedback='2/3 — KEEP GOING';else if(e.type==='partialExpired')feedback='MERGE EXPIRED — ITEMS RELEASED';else if(e.type==='quotaDelivered')feedback=e.delivered===e.required?'QUOTA COMPLETE — CHUTE CLOSED':'QUOTA DELIVERY ACCEPTED';else if(e.type==='quotaRejected'){feedback='QUOTA REJECTED — ITEM RETAINED';}else if(e.type==='quotaWrong')feedback='WRONG SHOT — ITEM RETAINED · FINE';else if(e.type==='failedContact'){feedback=e.scattered?'MERGE BROKEN — ITEMS SCATTERED':'INCOMPATIBLE — BOUNCE';}else return;feedbackUntil=performance.now()+1500;});help.textContent=mode.value==='oblique'?'Break incoming ore deposits with two taps or strong deliberate impacts to extract minerals. Fling Pyronite or Flux cells left into the reactor; fling Ferron right into the repair chute when damaged. Fling complete items up into cargo; drag stored items back to the field. Reserve remains at the side. The processor is removed from this mode.':mode.value==='gravity'?'Tap the field to place gravity points. Drag individual items to cargo, reactor or repair. Two points recharge independently; gather several recipes per burst.':mode.value==='line'?'Draw through 3 compatible ores. Tap to nudge. Drag to machines or cargo.':'Pull back within the field to shoot. Heavier items need a longer pull. Drag to a machine or cargo slot to transfer. Wrong impacts bounce or scatter partial merges.';if(game.mode!=='gravity'&&game.cfg.recipeMode!=='legacy')help.textContent+=' Select a partial for recipe hints.';if(game.cfg.recipeMode==='salvage')help.textContent+=' Hit the damaged engine with a Ferron plate and a Conductor. Sell the restored engine in cargo. The engine cannot be flung.';if(game.mode==='fling'&&game.cfg.partialLifetime>0)help.textContent+=' Partial merges expire after 20s.';help.textContent+=' Only required items pass the quota chute; three wrong active shots into it end the run. Renderer: P22 (industrial frame and HUD refinement, hard pixel edges). Intake: P20.'+(game.cfg.finiteIntake?' The top ore icon and pixel counter show remaining scheduled deposits; the bar shows the remaining supply. Red center ring and amber pause mean the central intake is blocked, not depleted. Clear the center; there is no fixed field item limit. Empty grey counter means no more ore; you can still process the field.':'')+'\n'+catalogGuide(game.catalog);}
 styleConceptControl(document.querySelector('#restart'),'restart');
 styleConceptControl(document.querySelector('summary'),'settings');
 const fullscreenButton=document.querySelector('#fullscreen');
@@ -155,6 +155,30 @@ function drawConceptFloor(x,y,w,h){
  for(let row=y;row<y+h;row+=54)for(let col=x;col<x+w;col+=120)drawConceptUi(ctx,'floor',col,row,120,54);
  ctx.restore();
 }
+// The art and dynamic overlays use the same projected chute geometry.
+function machineHudRects(c){
+ const mid=(groundY(c.start)+groundY(c.end))/2,left=c.side==='left';
+ return {chamber:{x:left?-28:W,y:Math.round(mid-43),w:28,h:86},
+  gauge:{x:left?-48:W+28,y:Math.round(mid-36),w:20,h:72},mid,iconX:left?-14:W+14};
+}
+function drawIndustrialSurround(){
+ // Outer wall art stays outside the physical board and never clips a shot.
+ const floor=fieldFloor();
+ for(const x of [-rail,W])rect(x,0,rail,compactHeight,'#19232c');
+ tileConceptRail(ctx,-rail,0,W+rail*2,5);
+ tileConceptRail(ctx,-rail,compactHeight-5,W+rail*2,5);
+ for(const x of [-rail,W+rail-6])conceptVerticalRail(x,5,6,compactHeight-10);
+ for(const right of [false,true])for(const bottom of [false,true]){
+  ctx.save();ctx.translate(right?W+rail:-rail,bottom?compactHeight:0);
+  ctx.scale(right?-1:1,bottom?-1:1);
+  drawConceptUi(ctx,'corner',0,0,18,24);ctx.restore();
+ }
+ // Short wall caps connect the physical boundaries to the outer shell.
+ for(const x of [-rail,W]){tileConceptRail(ctx,x,groundTop()-3,rail,7);tileConceptRail(ctx,x,floor-3,rail,7);}
+}
+function drawReserveDock(){
+ drawConceptPanel(ctx,'supply',W-118,1,118,29,9);
+}
 function drawSideChutes(s,now){
  for(const c of s.sideChutes){
   const left=c.side==='left',x=left?0:W-5,y=groundY(c.start),end=groundY(c.end),color=flashColor(c.target,c.target==='reactor'?'#65dcd4':c.open?'#ffbf72':'#667581',now);
@@ -164,12 +188,11 @@ function drawSideChutes(s,now){
   rect(left?0:W-13,y,13,end-y,c.open?'#0c121a':'#303a43');
   rect(left?0:W-13,y,13,3,color);rect(left?0:W-13,end-3,13,3,color);
   if(!c.open)for(let k=y+7;k<end-3;k+=8)rect(x,k,5,3,color);
-  const mid=(y+end)/2;
-  const ix=left?-24:W+24;
-  if(compact())drawConceptUi(ctx,left?'reactor':'repair',left?-44:W+4,mid-32,40,64);
-  drawMineral(ctx,{family:left?'Fuel':'Fe',tier:left?1:1,units:1},ix,mid-8,11,{visualOnly:true,reducedMotion:true});
+  const {mid,iconX:ix,chamber}=machineHudRects(c);
+  if(compact())drawConceptUi(ctx,left?'reactor':'repair',chamber.x,chamber.y,chamber.w,chamber.h);
+  drawMineral(ctx,{family:left?'Fuel':'Fe',tier:1,units:1},ix,mid-8,10,{visualOnly:true,reducedMotion:true});
   if(left)drawMineral(ctx,{family:'C',tier:1,units:1},ix,mid+14,9,{visualOnly:true,reducedMotion:true});
-  else for(let i=0;i<Math.min(5,s.breach);i++)rect(ix-10+i*5,mid+10,4,7,color);
+  else for(let i=0;i<Math.min(5,s.breach);i++)rect(ix-10+i*4,mid+10,3,7,color);
   if(!c.open){line([{x:ix-9,y:mid-16},{x:ix+9,y:mid+1}],color);line([{x:ix+9,y:mid-16},{x:ix-9,y:mid+1}],color);}
  }
 }
@@ -201,8 +224,8 @@ function coinTally(value,x,y,color){
 // Pixel numerals, not canvas text. The counter is exact even when the
 // bar is only a proportional overview. Leave the cargo hatch unobstructed.
 const supplyDigits=["111101101101111","010110010010111","111001111100111","111001111001111","101101111001001","111100111001111","111100111101111","111001010010010","111101111101111","111101111001111"];
-function supplyNumber(value,x,y,color){
- for(const [i,d] of String(value).split('').entries())for(const [j,p] of supplyDigits[Number(d)].split('').entries())if(p==='1')rect(x+i*8+j%3*2,y+Math.floor(j/3)*2,2,2,color);
+function supplyNumber(value,x,y,color,scale=2){
+ for(const [i,d] of String(value).split('').entries())for(const [j,p] of supplyDigits[Number(d)].split('').entries())if(p==='1')rect(x+i*4*scale+j%3*scale,y+Math.floor(j/3)*scale,scale,scale,color);
 }
 function supplyStyle(state){
  if(state==='full'||state==='blocked')return {color:'#e4b37b',mark:'pause'};
@@ -212,50 +235,54 @@ function supplyStyle(state){
 function drawIntakeSupply(intake){
  if(intake.budget===null)return;
  const {color,mark}=supplyStyle(intake.state),x=8,y=8;
- drawConceptPanel(ctx,'supply',0,1,145,29,9);
+ drawConceptPanel(ctx,'supply',0,1,174,29,9);
  // Neutral ore symbol: it denotes any deposit rather than a specific mineral.
  rect(x+3,y+1,9,3,'#9b8c81');rect(x+1,y+4,13,7,'#766a60');rect(x+4,y+11,8,2,'#514b49');rect(x+4,y+4,4,3,'#c7b8a7');
  if(mark==='pause'){rect(x+17,y+3,3,9,color);rect(x+23,y+3,3,9,color);}
  else if(mark==='stop'){rect(x+17,y+5,9,5,color);}
  else{rect(x+20,y+1,3,7,color);rect(x+17,y+7,9,2,color);rect(x+19,y+9,5,2,color);rect(x+20,y+11,3,2,color);}
- supplyNumber(intake.dropsLeft,x+32,y+2,color);
+ supplyNumber(intake.dropsLeft,x+32,y,mark==='arrow'?'#f4eee3':color,3);
  const ratio=intake.budget?Math.max(0,Math.min(1,intake.dropsLeft/intake.budget)):0;
  // Exact numeral, proportional segmented fill. No baked sample number.
- for(let i=0;i<10;i++){const bx=x+57+i*7;rect(bx,y+3,6,10,'#314450');const fraction=Math.max(0,Math.min(1,ratio*10-i));if(fraction>0)rect(bx,y+3,Math.max(1,Math.round(6*fraction)),10,color);}
+ for(let i=0;i<12;i++){const bx=x+72+i*7;rect(bx,y+3,6,10,'#314450');const fraction=Math.max(0,Math.min(1,ratio*12-i));if(fraction>0)rect(bx,y+3,Math.max(1,Math.round(6*fraction)),10,color);}
 }
 function drawVisualHud(s){
- const bar=(x,y,n,color)=>{rect(x,y,7,70,'#374653');rect(x,y+70*(1-n),7,70*n,color);};
- const gauge=(key,x,y,w,h,n,color)=>{
-  if(!drawConceptUi(ctx,key,x,y,w,h))return false;
-  const top=(key==='energy'?19:17)*h/54,bottom=45*h/54,bx=x+7*w/22,bw=9*w/22;
-  for(let i=0;i<6;i++){
-   const by=y+bottom-(i+1)*(bottom-top)/6,step=(bottom-top)/6;
-   rect(Math.round(bx),Math.round(by),Math.max(1,Math.round(bw)),Math.max(1,Math.round(step-1)),'#34414a');
-   const f=Math.max(0,Math.min(1,n*6-i));
-   if(f>0)rect(Math.round(bx),Math.round(by+step*(1-f)),Math.max(1,Math.round(bw)),Math.max(1,Math.round((step-1)*f)),color);
+ for(const c of s.sideChutes){
+  const {gauge:g}=machineHudRects(c),isEnergy=c.target==='reactor',key=isEnergy?'energy':'shield';
+  const n=Math.max(0,Math.min(1,(isEnergy?s.energy:s.hull)/100)),color=isEnergy?'#ffd078':s.breach?'#e27164':'#72eadf';
+  if(!drawConceptUi(ctx,key,g.x,g.y,g.w,g.h)){
+   rect(g.x,g.y,g.w,g.h,'#19232c','#71818e');
+   // The fallback retains a distinct energy bolt/shield and dynamic segments.
+   ctx.fillStyle=color;ctx.beginPath();
+   const x=g.x+g.w/2,y=g.y+5;
+   if(isEnergy){ctx.moveTo(x+2,y);ctx.lineTo(x-5,y+10);ctx.lineTo(x,y+10);ctx.lineTo(x-2,y+17);ctx.lineTo(x+6,y+6);ctx.lineTo(x+1,y+6);}
+   else{ctx.moveTo(x-6,y+2);ctx.lineTo(x+6,y+2);ctx.lineTo(x+5,y+11);ctx.lineTo(x,y+16);ctx.lineTo(x-5,y+11);}
+   ctx.closePath();ctx.fill();
   }
-  return true;
- };
- if(!gauge('energy',-46,3,28,76,s.energy/100,'#ffd078')){
-  bar(-43,7,s.energy/100,'#77c6a5');
-  ctx.fillStyle='#65dcd4';ctx.beginPath();ctx.moveTo(-26,6);ctx.lineTo(-34,19);ctx.lineTo(-27,19);ctx.lineTo(-31,30);ctx.lineTo(-18,15);ctx.lineTo(-25,15);ctx.closePath();ctx.fill();
+  const top=Math.round((isEnergy?19:17)*g.h/54),bottom=Math.round(45*g.h/54),bx=g.x+6,bw=g.w-12;
+  for(let i=0;i<6;i++){
+   const low=Math.round(g.y+bottom-i*(bottom-top)/6),high=Math.round(g.y+bottom-(i+1)*(bottom-top)/6);
+   const sh=Math.max(1,low-high-1),f=Math.max(0,Math.min(1,n*6-i));
+   rect(bx,high,bw,sh,'#34414a');
+   if(f>0){const filled=Math.max(1,Math.round(sh*f));rect(bx,high+sh-filled,bw,filled,color);}
+  }
  }
- // Keep the narrow hull column clear of the three reserve hit targets.
- if(!gauge('shield',W+34,3,14,76,s.hull/100,s.breach?'#e27164':'#72eadf')){
-  bar(W+36,7,s.hull/100,s.breach?'#e27164':'#77c6a5');
-  ctx.fillStyle='#a9bdcf';ctx.beginPath();ctx.moveTo(W+15,7);ctx.lineTo(W+29,7);ctx.lineTo(W+29,19);ctx.lineTo(W+22,27);ctx.lineTo(W+15,19);ctx.closePath();ctx.fill();
- }
- // At rest or after settlement, retain cargo value and fines as separate visual tallies.
+ // Keep cargo value and fines separate, outside the chamber and recipe dock.
  const gross=s.status==='ended'?s.grossSale:s.value, fines=s.status==='ended'?s.penalty:s.quota.pendingFine;
- coinTally(gross,-40,158,'#e4c782');coinTally(fines,W+9,239,'#e27164');
+ coinTally(gross,-40,72,'#e4c782');coinTally(fines,W+9,239,'#e27164');
  if(s.status==='ended'){const c=s.payout<0?'#e27164':'#75e4b7';coinTally(Math.abs(s.payout),W+9,270,c);}
 }
 function drawQuotaIcons(s,now){
- const q=s.quota,x=W/2,y=fieldFloor()+8,color=flashColor('quota',q.open?'#e4c782':'#75e4b7',now);
- drawConceptPanel(ctx,'quota',x-53,y-5,116,22,12);
- drawMineral(ctx,{family:q.family,tier:q.tier,units:1},x-34,y+5,9,{visualOnly:true,reducedMotion:true});
- for(let i=0;i<Math.min(q.required,12);i++)rect(x-18+i*6,y+2,5,6,i<q.delivered?color:'#374653');
- for(let i=0;i<q.wrongLimit;i++)rect(x+38+i*6,y+2,5,6,i<q.wrong?'#e27164':'#374653');
+ const q=s.quota,x=W/2,y=Math.ceil(fieldFloor())+1,color=flashColor('quota',q.open?'#e4c782':'#75e4b7',now);
+ const height=compactHeight-y;
+ if(height<1)return;
+ drawConceptPanel(ctx,'quota',x-62,y,124,height,12);
+ const cy=y+Math.floor(height/2);
+ drawMineral(ctx,{family:q.family,tier:q.tier,units:1},x-44,cy,Math.min(7,Math.floor(height/2)-1),{visualOnly:true,reducedMotion:true});
+ // Reserve independent space for delivery and error indicators.
+ const count=Math.min(q.required,12),step=Math.min(6,Math.floor(58/Math.max(1,count)));
+ for(let i=0;i<count;i++)rect(x-30+i*step,cy-3,step-1,6,i<q.delivered?color:'#374653');
+ for(let i=0;i<Math.min(q.wrongLimit,4);i++)rect(x+32+i*5,cy-3,4,6,i<q.wrong?'#e27164':'#374653');
 }
 function drawRecipeDock(options){
  // Persistent side rail, not a popup over the field.
@@ -269,9 +296,8 @@ function drawRecipeDock(options){
 }
 function drawScene(now){ctx.imageSmoothingEnabled=false;rect(0,0,viewWidth(),viewHeight(),'#192128');if(!game){return;}ctx.save();ctx.translate(offsetX(),0);const s=game.snapshot(),q=s.quota,floor=fieldFloor();
  if(compact()){
-  rect(-rail,0,rail,compactHeight,'#19232c');rect(W,0,rail,compactHeight,'#19232c');
-  drawConceptUi(ctx,'corner',-rail,compactHeight-24,18,24);drawConceptUi(ctx,'corner',W+rail-18,compactHeight-24,18,24);
-  drawVisualHud(s);
+  drawIndustrialSurround();
+  drawVisualHud(s);drawReserveDock();
  }else{
   text('ENERGY '+Math.ceil(s.energy)+'%',7,14);text('HULL '+Math.ceil(s.hull)+'%',188,14);rect(7,20,165,8,'#374653');rect(7,20,165*s.energy/100,8,'#77c6a5');rect(188,20,165,8,'#374653');rect(188,20,165*s.hull/100,8,s.breach?'#e27164':'#77c6a5');text(s.breach?'PIRATES — repair demand: '+s.breach+' Ferron units':'LEVEL '+s.level+' · '+s.levelName.toUpperCase()+'  •  '+Math.floor(s.time)+'s',7,45,11,s.breach?'#ff9383':'#aab9c5');
   text('QUOTA '+q.name+'  '+q.delivered+'/'+q.required+'    ERRORS '+q.wrong+'/'+q.wrongLimit,7,58,11,q.open?'#e4c782':'#75e4b7');
@@ -311,12 +337,12 @@ function drawScene(now){ctx.imageSmoothingEnabled=false;rect(0,0,viewWidth(),vie
  if(s.gravity){rect(122,462,116,47,'#273946','#647788');text('GRAVITY POINTS',180,477,10,'#b8ffe5','center');s.gravity.slots.forEach((v,i)=>{const x=128+i*104/s.gravity.slots.length,w=100/s.gravity.slots.length;rect(x,482,w,18,v==='active'?'#557e73':v===0?'#377e61':'#46515b');text(v==='active'?'ACTIVE':v===0?'READY':v.toFixed(1)+'s',x+w/2,495,9,'#fff','center');});}
  if(s.cargoBin){drawCargoBin(s,now);drawSideChutes(s,now);drawIntakeSupply(s.intake);}else rect(0,groundTop(),W,3,'#71818e');
  if(q.open){rect(0,floor-3,q.left,6,'#71818e');rect(q.right,floor-3,W-q.right,6,'#71818e');rect(q.left,floor-8,q.right-q.left,11,'#101820');rect(q.left,floor-8,3,11,'#e4c782');rect(q.right-3,floor-8,3,11,'#e4c782');if(!compact())text('▼ '+q.name,(q.left+q.right)/2,floor-12,10,'#e4c782','center');}else{rect(0,floor-3,W,6,'#71818e');if(!compact())text('QUOTA COMPLETE',180,floor-12,10,'#75e4b7','center');}if(compact()){
-  const leftEnd=q.open?q.left:W/2-32,rightStart=q.open?q.right:W/2+32;
-  tileConceptRail(ctx,0,floor-3,leftEnd,8);tileConceptRail(ctx,rightStart,floor-3,W-rightStart,8);
-  drawConceptUi(ctx,'hazard',W/2-91,floor+5,35,12);drawConceptUi(ctx,'hazard',W/2+66,floor+5,35,12);
+  if(q.open){tileConceptRail(ctx,0,floor-3,q.left,8);tileConceptRail(ctx,q.right,floor-3,W-q.right,8);}
+  else tileConceptRail(ctx,0,floor-3,W,8);
+  drawConceptUi(ctx,'hazard',W/2-99,floor+5,35,12);drawConceptUi(ctx,'hazard',W/2+64,floor+5,35,12);
   drawQuotaIcons(s,now);
  }
- for(const z of activeZones()){const a=z.target==='cargo'||z.target==='reserve'?s[z.target][z.index]:null;rect(z.x,z.y,z.w,z.h,z.target==='repair'&&s.breach?'#603b38':'#30404c','#647788');if(a)drawMineral(ctx,a,z.x+z.w/2,z.y+z.h/2,13,{now,reducedMotion,visualOnly:compact()});else if(z.target==='reactor') {text('REACTOR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text('Pyronite / Flux',z.x+z.w/2,z.y+33,10,'#9cc9bb','center');}else if(z.target==='processor'){text('PROCESSOR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text(s.processor?'Needs '+(s.processor.family==='C'?'Voltrium':'Pyronite'):'Pyronite + Voltrium',z.x+z.w/2,z.y+33,10,'#9cc9bb','center');}else if(z.target==='repair'){text('REPAIR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text(s.breach?'Ferron · '+s.breach:'No damage',z.x+z.w/2,z.y+33,10,'#ecc6bd','center');}}
+ for(const z of activeZones()){const a=z.target==='cargo'||z.target==='reserve'?s[z.target][z.index]:null;rect(z.x,z.y,z.w,z.h,compact()?'#111b24':z.target==='repair'&&s.breach?'#603b38':'#30404c',compact()?'#899aa6':'#647788');if(compact()&&!a){rect(z.x+2,z.y+2,z.w-4,2,'#536675');rect(z.x+2,z.y+z.h-4,z.w-4,2,'#1c2a35');}if(a)drawMineral(ctx,a,z.x+z.w/2,z.y+z.h/2,compact()?10:13,{now,reducedMotion,visualOnly:compact()});else if(z.target==='reactor') {text('REACTOR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text('Pyronite / Flux',z.x+z.w/2,z.y+33,10,'#9cc9bb','center');}else if(z.target==='processor'){text('PROCESSOR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text(s.processor?'Needs '+(s.processor.family==='C'?'Voltrium':'Pyronite'):'Pyronite + Voltrium',z.x+z.w/2,z.y+33,10,'#9cc9bb','center');}else if(z.target==='repair'){text('REPAIR',z.x+z.w/2,z.y+17,11,'#e1e9ed','center');text(s.breach?'Ferron · '+s.breach:'No damage',z.x+z.w/2,z.y+33,10,'#ecc6bd','center');}}
  if(!compact()){text('CARGO '+s.cargo.filter(Boolean).length+'/'+s.cargo.length+'  ·  '+s.value+' credits  ·  Fines '+q.pendingFine,7,529);text('RESERVE',7,598);}
  // Show contextual missing ingredients and result icons in unused processor area
  // in direct mode, or on a compact strip above the field's bottom boundary.
