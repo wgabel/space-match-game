@@ -1,6 +1,36 @@
 import {createSession,rockPieces,rockHit,rockContact} from './core.mjs';
 import assert from 'node:assert/strict';
 function checks(createSession,assert){
+ // P25: compare the same initial conditions with no unrelated intake or walls.
+ {
+ const make=(surfaceMotion="rugged")=>createSession({mode:"fling",level:1,seed:42,config:{width:1600,height:800,centerDrop:true,initialCount:0,spawnEvery:1000,attackMin:1000,attackMax:1000,surfaceMotion}});
+ const exercise=(kind,family="Fe",tier=1)=>{
+  const s=make(kind),p=s.spawn(200,350,family,tier),landings=[],trace=[];
+  s.subscribe(e=>{if(e.type==="floorImpact")landings.push({x:e.x,strength:e.strength,speed:Math.hypot(p.vx,p.vy)});});
+  assert(s.fling(p.id,-65,0).ok,"rugged launch");
+  const launch=Math.hypot(p.vx,p.vy);
+  for(let i=0;i<240;i++){s.tick();trace.push([p.x,p.y,p.vx,p.vy,p.surfaceHeight??0]);}
+  return {s,p,landings,trace,launch};
+ };
+ const a=exercise("rugged"),b=exercise("rugged"),old=exercise("sliding");
+ assert(JSON.stringify(a.trace)===JSON.stringify(b.trace)&&JSON.stringify(a.landings)===JSON.stringify(b.landings),"deterministic hop replay");
+ assert(a.landings.length>=2&&a.landings.every((e,i)=>i===0||e.strength<=a.landings[i-1].strength+1e-8),"progressively smaller landing impacts");
+ assert(a.trace.some(p=>p[4]>2)&&a.trace.every(p=>p[4]>=0&&p[1]===350),"nonnegative cosmetic lift, original aim line");
+ assert(a.p.vx===0&&a.p.vy===0&&!a.p.shotActive&&!a.p.surfaceHeight,"settles completely");
+ assert(a.trace.slice(-15).every(p=>p[0]===a.p.x),"rest is stable");
+ assert(old.landings.length===0&&old.trace.every(p=>p[4]===0)&&old.launch===a.launch,"legacy launch and motion preserved");
+ const plate=exercise("rugged","Fe",2);
+ assert(Math.max(...plate.trace.map(p=>p[4]))<Math.max(...a.trace.map(p=>p[4])),"refined plate hops less than ore");
+ const c=make(),p=c.spawn(200,350,"Fe"),q=c.spawn(245,350,"Fe");
+ c.fling(p.id,-90,0);
+ for(let i=0;i<45;i++)c.tick();
+ assert(c.items.length===1&&c.items[0].units===2,"hop height does not bypass merge contacts");
+ const d=make(),v=d.spawn(200,350,"Fe");d.fling(v.id,-60,0);
+ for(let i=0;i<8;i++)d.tick();
+ assert(v.surfaceHeight>0,"moving hop before routing");
+ assert(d.route(v.id,"reserve",0).ok&&d.route(v.id,"field").ok&&!v.surfaceHeight&&!v.surfaceHopDuration,"routing resets transient hop state");
+ }
+
  // Physical capacity in the visible center only; no count limit or edge fallback.
  {
  const make=(config={})=>createSession({mode:"fling",level:1,seed:42,config:{width:560,centerDrop:true,roughIntake:true,physicalCapacity:true,finiteIntake:true,initialCount:0,recipeMode:"direct",...config}});
